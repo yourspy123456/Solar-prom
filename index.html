@@ -2,17 +2,19 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <title>SolarPro Estimator - ระบบประเมินพื้นที่หลังคาและต้นทุนโซลาร์เซลล์</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOLAR PROM</title>
   <style>
     :root {
-      --primary-navy: #0f294a;
-      --secondary-blue: #1e40af;
-      --accent-amber: #f59e0b;
-      --accent-amber-hover: #d97706;
-      --bg-light: #f8fafc;
-      --border-color: #e2e8f0;
-      --text-dark: #1e293b;
-      --text-muted: #64748b;
+      --primary-brown: #35281E;
+      --primary-brown-hover: #4a382a;
+      --accent-gold: #C19A6B;
+      --accent-gold-hover: #b08858;
+      --accent-gold-soft: #f9f5f0;
+      --bg-light: #faf9f7;
+      --border-color: #e6dfd5;
+      --text-dark: #2c221a;
+      --text-muted: #786a5e;
     }
 
     * { box-sizing: border-box; }
@@ -23,27 +25,27 @@
     }
 
     header {
-      background: var(--primary-navy); color: white;
+      background: var(--primary-brown); color: white;
       padding: 0 24px; height: 64px; display: flex; align-items: center; justify-content: space-between;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.15); z-index: 20;
+      box-shadow: 0 2px 6px rgba(53, 40, 30, 0.25); z-index: 20;
     }
     .logo-area { display: flex; align-items: center; gap: 12px; }
     .logo-icon {
-      width: 36px; height: 36px; background: var(--accent-amber); border-radius: 8px;
-      display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--primary-navy); font-size: 20px;
+      width: 38px; height: 38px; background: var(--accent-gold); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--primary-brown); font-size: 21px;
     }
-    .logo-text h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; }
-    .logo-text span { font-size: 11px; color: #cbd5e1; display: block; }
+    .logo-text h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; font-weight: 700; }
+    .logo-text span { font-size: 11px; color: #d6c7b6; display: block; margin-top: 1px; }
 
-    .stepper { display: flex; gap: 8px; }
+    .stepper { display: flex; gap: 8px; flex-wrap: wrap; }
     .step {
       padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600;
-      background: rgba(255,255,255,0.1); color: #94a3b8; display: flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.1); color: #cbbba8; display: flex; align-items: center; gap: 6px;
     }
-    .step.active { background: var(--accent-amber); color: var(--primary-navy); }
+    .step.active { background: var(--accent-gold); color: var(--primary-brown); }
     .step-num {
-      width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,0.2);
-      display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+      width: 20px; height: 20px; border-radius: 50%; background: rgba(53, 40, 30, 0.2);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
     }
 
     .workspace { display: flex; flex: 1; overflow: hidden; }
@@ -55,21 +57,21 @@
       position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
       z-index: 10; display: flex; gap: 6px; width: 460px; max-width: 85%;
       background: white; padding: 6px; border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      box-shadow: 0 4px 12px rgba(53, 40, 30, 0.22);
     }
     #search-box {
       flex: 1; padding: 8px 12px; font-size: 14px;
       border: 1px solid var(--border-color); border-radius: 6px; outline: none;
     }
     #btn-search {
-      padding: 8px 18px; background: var(--primary-navy); color: white;
+      padding: 8px 18px; background: var(--primary-brown); color: white;
       border: none; border-radius: 6px; font-weight: 600; cursor: pointer;
     }
-    #btn-search:hover { background: var(--secondary-blue); }
+    #btn-search:hover { background: var(--primary-brown-hover); }
 
     .map-overlay-tip {
       position: absolute; bottom: 24px; left: 14px; z-index: 10;
-      background: rgba(15, 41, 74, 0.92); color: white; padding: 10px 14px;
+      background: rgba(53, 40, 30, 0.92); color: #f5efe8; padding: 10px 14px;
       border-radius: 8px; font-size: 12px; max-width: 420px; line-height: 1.5;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3); pointer-events: none;
     }
@@ -79,12 +81,12 @@
       overflow-y: auto; border-left: 1px solid var(--border-color);
     }
     .section-title {
-      font-size: 16px; font-weight: 700; color: var(--primary-navy);
+      font-size: 16px; font-weight: 700; color: var(--primary-brown);
       margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;
     }
     .card {
       background: white; padding: 16px; border-radius: 10px;
-      border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(53, 40, 30, 0.06);
       margin-bottom: 16px;
     }
 
@@ -93,49 +95,59 @@
       flex: 1; padding: 10px 12px; border: none; border-radius: 6px;
       font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s;
     }
-    .btn-draw { background: var(--accent-amber); color: var(--primary-navy); }
-    .btn-draw:hover { background: var(--accent-amber-hover); }
-    .btn-draw.active { background: #dc2626; color: white; }
-    .btn-secondary { background: #e2e8f0; color: var(--text-dark); flex: 0.6; }
-    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-draw { background: var(--accent-gold); color: var(--primary-brown); }
+    .btn-draw:hover { background: var(--accent-gold-hover); }
+    .btn-draw.active { background: #b91c1c; color: white; }
+    .btn-secondary { background: #ede7df; color: var(--primary-brown); flex: 0.6; }
+    .btn-secondary:hover { background: #dfd6cb; }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
     .form-group { margin-bottom: 10px; }
     label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
     select, input[type="number"] {
-      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1;
+      width: 100%; padding: 8px 10px; border: 1px solid #d6cdc2;
       border-radius: 6px; font-size: 13px; background: white; color: var(--text-dark);
     }
 
     /* กล่องแสดงทิศทางอัตโนมัติ */
     .azimuth-auto-box {
-      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px;
-      padding: 8px 10px; font-size: 12px; color: #166534;
+      background: var(--accent-gold-soft); border: 1px solid #e2d1bc; border-radius: 6px;
+      padding: 8px 10px; font-size: 12px; color: var(--primary-brown);
       display: flex; flex-direction: column; justify-content: center;
     }
-    .azimuth-auto-box strong { font-size: 14px; color: #14532d; }
+    .azimuth-auto-box strong { font-size: 14px; color: var(--primary-brown); }
 
     .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
     .metric-box {
-      background: #f1f5f9; padding: 12px; border-radius: 8px;
-      border-left: 4px solid var(--primary-navy);
+      background: #f5f1ec; padding: 12px; border-radius: 8px;
+      border-left: 4px solid var(--primary-brown);
     }
-    .metric-box.highlight { background: #fffbeb; border-left-color: var(--accent-amber); }
+    .metric-box.highlight { background: var(--accent-gold-soft); border-left-color: var(--accent-gold); }
     .metric-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
-    .metric-value { font-size: 18px; font-weight: 800; color: var(--primary-navy); margin-top: 2px; }
-    .metric-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+    .metric-value { font-size: 18px; font-weight: 800; color: var(--primary-brown); margin-top: 2px; }
+    .metric-sub { font-size: 11px; color: #6e5f52; margin-top: 2px; }
 
     .badge-info {
       display: inline-block; padding: 3px 8px; border-radius: 4px;
-      font-size: 11px; font-weight: 600; background: #e0f2fe; color: #0369a1;
+      font-size: 11px; font-weight: 600; background: #ede7df; color: var(--primary-brown);
     }
 
     .next-step-btn {
-      width: 100%; padding: 14px; background: var(--primary-navy); color: white;
+      width: 100%; padding: 14px; background: var(--primary-brown); color: white;
       border: none; border-radius: 8px; font-size: 15px; font-weight: 700;
       cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
     }
-    .next-step-btn:hover { background: var(--secondary-blue); }
+    .next-step-btn:hover { background: var(--primary-brown-hover); }
+
+    /* รองรับหน้าจอมือถือ (Responsive) */
+    @media (max-width: 768px) {
+      body { height: auto; overflow-y: auto; }
+      header { height: auto; padding: 12px 16px; flex-direction: column; align-items: flex-start; gap: 10px; }
+      .workspace { flex-direction: column; overflow: visible; }
+      #map-container { height: 50vh; min-height: 360px; flex: none; }
+      #panel { max-width: 100%; border-left: none; border-top: 1px solid var(--border-color); }
+      .map-overlay-tip { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -144,8 +156,8 @@
     <div class="logo-area">
       <div class="logo-icon">☀</div>
       <div class="logo-text">
-        <h1>SolarPro Estimator</h1>
-        <span>ระบบสำรวจพื้นที่หลังคาและคำนวณต้นทุนสำหรับช่างติดตั้ง</span>
+        <h1>Solar prom</h1>
+        <span>Smart Solar Rooftop & Cost Estimator</span>
       </div>
     </div>
     <div class="stepper">
@@ -215,7 +227,7 @@
           </div>
         </div>
         <div style="text-align: right; margin-top: -6px; margin-bottom: 4px;">
-          <button type="button" onclick="flipAzimuth180()" style="background:none; border:none; color:var(--secondary-blue); font-size:11px; font-weight:bold; cursor:pointer; text-decoration:underline;">
+          <button type="button" onclick="flipAzimuth180()" style="background:none; border:none; color:var(--primary-brown); font-size:11px; font-weight:bold; cursor:pointer; text-decoration:underline;">
             ↻ สลับด้านรับแดดตรงข้าม (180°)
           </button>
         </div>
@@ -283,7 +295,7 @@
     let roofCoords = [];
     let vertexMarkers = [];
     let currentSunshineYear = 1750;
-    let detectedAzimuthDeg = 180; // ค่าเริ่มต้นทิศใต้ 180 องศา
+    let detectedAzimuthDeg = 180;
     let orientationFactor = 1.00;
 
     function initMap() {
@@ -320,13 +332,14 @@
         }
       });
 
+      // ปรับสีกรอบและพื้นที่ Polygon ให้เข้ากับธีมน้ำตาล-ทองใหม่
       roofPolygon = new google.maps.Polygon({
         paths: [],
-        strokeColor: "#f59e0b",
+        strokeColor: "#C19A6B",
         strokeOpacity: 1.0,
         strokeWeight: 3,
-        fillColor: "#fbbf24",
-        fillOpacity: 0.4,
+        fillColor: "#C19A6B",
+        fillOpacity: 0.42,
         clickable: false,
         zIndex: 5
       });
@@ -348,6 +361,7 @@
       roofCoords.push(latLng);
       roofPolygon.setPaths(roofCoords);
 
+      // จุดมุมสีทอง #C19A6B ขอบสีน้ำตาลเข้ม #35281E
       const marker = new google.maps.Marker({
         position: latLng,
         map: map,
@@ -356,7 +370,7 @@
         icon: {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
             '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">' +
-            '<circle cx="9" cy="9" r="7" fill="#f59e0b" stroke="#0f294a" stroke-width="2.5"/>' +
+            '<circle cx="9" cy="9" r="7" fill="#C19A6B" stroke="#35281E" stroke-width="2.5"/>' +
             '</svg>'
           ),
           anchor: new google.maps.Point(9, 9)
@@ -369,21 +383,18 @@
 
       vertexMarkers.push(marker);
       
-      // คำนวณทิศทางอัตโนมัติเมื่อมีอย่างน้อย 2 จุด
       if (roofCoords.length >= 2) {
         calculateAzimuthFromEdge(roofCoords[0], roofCoords[1]);
       }
 
       document.getElementById("map-tip").innerHTML = 
-        `<b style="color:#fbbf24;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>คลิกมุมถัดไปเพื่อสร้างกรอบหลังคา`;
+        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>คลิกมุมถัดไปเพื่อสร้างกรอบหลังคา`;
 
       recalculateAll();
     }
 
-    // คำนวณองศาทิศทางตั้งฉากกับเส้นขอบหลังคา (จุดที่ 1 -> จุดที่ 2)
     function calculateAzimuthFromEdge(p1, p2) {
-      const edgeHeading = google.maps.geometry.spherical.computeHeading(p1, p2); // -180 ถึง 180
-      // หาเส้นตั้งฉาก (Normal Vector) โดยเลือกด้านที่หันไปทางทิศใต้ (ใกล้ 180 องศา) เป็นหลัก
+      const edgeHeading = google.maps.geometry.spherical.computeHeading(p1, p2);
       let normal1 = (edgeHeading + 90 + 360) % 360;
       let normal2 = (edgeHeading - 90 + 360) % 360;
 
@@ -394,13 +405,11 @@
       updateAzimuthUI(detectedAzimuthDeg, "คำนวณจากกรอบหลังคาที่วาด");
     }
 
-    // ปุ่มกดสลับด้านรับแดด 180 องศา เผื่อหลังคาเอียงไปอีกฝั่ง
     function flipAzimuth180() {
       detectedAzimuthDeg = (detectedAzimuthDeg + 180) % 360;
       updateAzimuthUI(detectedAzimuthDeg, "สลับด้านรับแดดด้วยตนเอง");
     }
 
-    // แปลงองศา Azimuth (0-360) เป็นชื่อทิศภาษาไทย และค่าตัวคูณประสิทธิภาพแสงในไทย
     function updateAzimuthUI(deg, sourceText) {
       let dirName = "";
       if (deg >= 337.5 || deg < 22.5) dirName = "ทิศเหนือ (N)";
@@ -412,9 +421,8 @@
       else if (deg >= 247.5 && deg < 292.5) dirName = "ทิศตะวันตก (W)";
       else dirName = "ทิศตะวันตกเฉียงเหนือ (NW)";
 
-      // คำนวณประสิทธิภาพตามความเบี่ยงเบนจากทิศใต้ (180 องศา)
       const deviationFromSouth = Math.abs(180 - deg);
-      orientationFactor = 1.0 - (deviationFromSouth / 180) * 0.15; // ทิศใต้=100%, ทิศเหนือ=85%
+      orientationFactor = 1.0 - (deviationFromSouth / 180) * 0.15;
 
       document.getElementById("azimuth-text").textContent = `${dirName} (${deg.toFixed(0)}°)`;
       document.getElementById("azimuth-sub").textContent = `ประสิทธิภาพรับแสง: ${(orientationFactor * 100).toFixed(0)}% (${sourceText})`;
@@ -455,12 +463,12 @@
         btn.textContent = "กำลังวาด... (กดเพื่อหยุดวาด)";
         btn.classList.add("active");
         map.setOptions({ draggableCursor: "crosshair" });
-        tip.innerHTML = `<b style="color:#fbbf24;">● โหมดวาดกำลังทำงาน:</b> คลิกซ้ายตามมุมหลังคาบนแผนที่ได้เลย (คลิกอย่างน้อย 3 จุด)`;
+        tip.innerHTML = `<b style="color:#C19A6B;">● โหมดวาดกำลังทำงาน:</b> คลิกซ้ายตามมุมหลังคาบนแผนที่ได้เลย (คลิกอย่างน้อย 3 จุด)`;
       } else {
         btn.textContent = "เริ่มวาดกรอบหลังคา";
         btn.classList.remove("active");
         map.setOptions({ draggableCursor: null });
-        tip.innerHTML = `<b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง หรือลากจุดวงกลมสีเหลืองเพื่อปรับมุมหลังคา`;
+        tip.innerHTML = `<b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง หรือลากจุดวงกลมสีทองเพื่อปรับมุมหลังคา`;
       }
     }
 
@@ -533,7 +541,7 @@
         const data = await response.json();
 
         if (data.error) {
-          statusEl.innerHTML = `<span style="color:#d97706;">พื้นที่นี้ยังไม่มีข้อมูล 3D ใน Solar API (ใช้ค่าเฉลี่ยแสงมาตรฐานของไทย 4.79 PSH แทน)</span>`;
+          statusEl.innerHTML = `<span style="color:#9a6b32;">พื้นที่นี้ยังไม่มีข้อมูล 3D ใน Solar API (ใช้ค่าเฉลี่ยแสงมาตรฐานของไทย 4.79 PSH แทน)</span>`;
           return;
         }
 
@@ -543,9 +551,8 @@
         document.getElementById("sunshine-year").textContent = `${currentSunshineYear.toFixed(0)} ชม.`;
         document.getElementById("sunshine-source").textContent = "ข้อมูลจริงจาก Google Solar API";
         document.getElementById("peak-sun-hours").textContent = `${psh.toFixed(2)} ชม./วัน`;
-        statusEl.innerHTML = `<span class="badge-info" style="background:#dcfce7; color:#166534;">✓ ดึงข้อมูลแสงแดดสำเร็จ (พิกัด ${lat.toFixed(5)}, ${lng.toFixed(5)})</span>`;
+        statusEl.innerHTML = `<span class="badge-info" style="background:#f9f5f0; color:#35281E; border: 1px solid #C19A6B;">✓ ดึงข้อมูลแสงแดดสำเร็จ (พิกัด ${lat.toFixed(5)}, ${lng.toFixed(5)})</span>`;
 
-        // ถ้า Solar API มีข้อมูลทิศทางผืนหลังคา (roofSegmentStats) และผู้ใช้ยังไม่ได้วาดกรอบเอง ให้ดึงทิศมาโชว์ทันที
         if (roofCoords.length < 2 && data.solarPotential.roofSegmentStats && data.solarPotential.roofSegmentStats.length > 0) {
           const mainSegment = data.solarPotential.roofSegmentStats[0];
           if (mainSegment.azimuthDegrees !== undefined) {
@@ -559,7 +566,7 @@
           }
         }
       } catch (err) {
-        statusEl.innerHTML = `<span style="color:#dc2626;">ไม่สามารถเชื่อมต่อ Solar API ได้ (ใช้ค่าเฉลี่ยมาตรฐานแทน)</span>`;
+        statusEl.innerHTML = `<span style="color:#b91c1c;">ไม่สามารถเชื่อมต่อ Solar API ได้ (ใช้ค่าเฉลี่ยมาตรฐานแทน)</span>`;
       }
     }
 
