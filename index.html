@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SOLAR PROM</title>
+  <!-- โหลด Chart.js สำหรับพล็อตกราฟการใช้ไฟ 24 ชม. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --primary-brown: #35281E;
@@ -41,15 +43,20 @@
     .step {
       padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600;
       background: rgba(255,255,255,0.1); color: #cbbba8; display: flex; align-items: center; gap: 6px;
+      cursor: pointer; transition: 0.2s;
     }
+    .step:hover { background: rgba(255,255,255,0.18); }
     .step.active { background: var(--accent-gold); color: var(--primary-brown); }
     .step-num {
       width: 20px; height: 20px; border-radius: 50%; background: rgba(53, 40, 30, 0.2);
       display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
     }
 
-    .workspace { display: flex; flex: 1; overflow: hidden; }
-    
+    /* การสลับหน้าแต่ละขั้นตอน */
+    .phase-container { display: none; flex: 1; overflow: hidden; }
+    .phase-container.active { display: flex; }
+
+    /* ================= PHASE 1 STYLES ================= */
     #map-container { flex: 1.4; position: relative; height: 100%; }
     #map { width: 100%; height: 100%; }
 
@@ -80,12 +87,24 @@
       flex: 1; max-width: 520px; padding: 20px; background: var(--bg-light);
       overflow-y: auto; border-left: 1px solid var(--border-color);
     }
+
+    /* ================= PHASE 2 STYLES ================= */
+    #phase-2 {
+      flex-direction: column; overflow-y: auto; padding: 24px;
+      align-items: center;
+    }
+    .phase2-wrapper {
+      width: 100%; max-width: 1140px; display: grid;
+      grid-template-columns: 1fr 1.35fr; gap: 20px;
+    }
+
+    /* Common UI Elements */
     .section-title {
       font-size: 16px; font-weight: 700; color: var(--primary-brown);
-      margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;
+      margin: 0 0 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .card {
-      background: white; padding: 16px; border-radius: 10px;
+      background: white; padding: 18px; border-radius: 10px;
       border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(53, 40, 30, 0.06);
       margin-bottom: 16px;
     }
@@ -102,14 +121,13 @@
     .btn-secondary:hover { background: #dfd6cb; }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
-    .form-group { margin-bottom: 10px; }
+    .form-group { margin-bottom: 12px; }
     label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
-    select, input[type="number"] {
-      width: 100%; padding: 8px 10px; border: 1px solid #d6cdc2;
+    select, input[type="number"], input[type="text"], input[type="url"] {
+      width: 100%; padding: 9px 11px; border: 1px solid #d6cdc2;
       border-radius: 6px; font-size: 13px; background: white; color: var(--text-dark);
     }
 
-    /* กล่องแสดงทิศทางอัตโนมัติ */
     .azimuth-auto-box {
       background: var(--accent-gold-soft); border: 1px solid #e2d1bc; border-radius: 6px;
       padding: 8px 10px; font-size: 12px; color: var(--primary-brown);
@@ -139,14 +157,22 @@
     }
     .next-step-btn:hover { background: var(--primary-brown-hover); }
 
-    /* รองรับหน้าจอมือถือ (Responsive) */
-    @media (max-width: 768px) {
+    .chart-container {
+      position: relative; height: 290px; width: 100%; margin-top: 10px;
+    }
+
+    .nav-footer {
+      display: flex; gap: 12px; width: 100%; max-width: 1140px; margin-top: 8px;
+    }
+
+    @media (max-width: 900px) {
       body { height: auto; overflow-y: auto; }
       header { height: auto; padding: 12px 16px; flex-direction: column; align-items: flex-start; gap: 10px; }
-      .workspace { flex-direction: column; overflow: visible; }
+      .phase-container.active { flex-direction: column; overflow: visible; }
       #map-container { height: 50vh; min-height: 360px; flex: none; }
       #panel { max-width: 100%; border-left: none; border-top: 1px solid var(--border-color); }
       .map-overlay-tip { display: none; }
+      .phase2-wrapper { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -161,14 +187,15 @@
       </div>
     </div>
     <div class="stepper">
-      <div class="step active"><span class="step-num">1</span> พื้นที่หลังคา & แสง</div>
-      <div class="step"><span class="step-num">2</span> ข้อมูลการใช้ไฟ (7 วัน)</div>
-      <div class="step"><span class="step-num">3</span> ออกแบบวางแผง & ROI</div>
-      <div class="step"><span class="step-num">4</span> ใบเสนอราคา (BOQ)</div>
+      <div class="step active" id="nav-step-1" onclick="switchPhase(1)"><span class="step-num">1</span> พื้นที่หลังคา & แสง</div>
+      <div class="step" id="nav-step-2" onclick="switchPhase(2)"><span class="step-num">2</span> ข้อมูลการใช้ไฟ (7 วัน)</div>
+      <div class="step" id="nav-step-3" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">3</span> ออกแบบวางแผง & ROI</div>
+      <div class="step" id="nav-step-4" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">4</span> ใบเสนอราคา (BOQ)</div>
     </div>
   </header>
 
-  <div class="workspace">
+  <!-- ==================== ขั้นตอนที่ 1: พื้นที่หลังคา & แสง ==================== -->
+  <div class="phase-container active" id="phase-1">
     <div id="map-container">
       <div id="search-container">
         <input id="search-box" type="text" placeholder="ค้นหาที่อยู่, ชื่อโครงการ หรือพิกัด Lat, Lng..." />
@@ -178,7 +205,7 @@
       <div id="map"></div>
       <div class="map-overlay-tip" id="map-tip">
         <b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง/ทิศทางอัตโนมัติ<br>
-        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา (ปัก 2 จุดแรกตามแนวชายคาด้านที่รับแดด)
+        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา
       </div>
     </div>
 
@@ -278,8 +305,122 @@
         </div>
       </div>
 
-      <button type="button" class="next-step-btn" onclick="goToNextPhase()">
+      <button type="button" class="next-step-btn" onclick="goToPhase2()">
         บันทึกข้อมูลพื้นที่หลังคา & ไปขั้นตอนที่ 2 (ข้อมูลการใช้ไฟ) ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ขั้นตอนที่ 2: ข้อมูลการใช้ไฟ (7 วัน) ==================== -->
+  <div class="phase-container" id="phase-2">
+    <div class="phase2-wrapper">
+      
+      <!-- ฝั่งซ้าย: เชื่อมต่อ Google Sheets และพารามิเตอร์ค่าไฟ -->
+      <div>
+        <div class="card">
+          <div class="section-title">
+            <span>1. เชื่อมต่อข้อมูลมิเตอร์ PZEM (7 วัน)</span>
+            <span class="badge-info">Google Sheets CSV</span>
+          </div>
+          
+          <div class="form-group">
+            <label for="gsheet-url">วางลิงก์ Google Sheets (Publish to web แบบ .csv)</label>
+            <input type="url" id="gsheet-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" />
+          </div>
+
+          <div class="btn-group">
+            <button type="button" class="tool-btn btn-draw" onclick="fetchGoogleSheetCSV()">ดึงข้อมูลจาก Google Sheets</button>
+            <button type="button" class="tool-btn btn-secondary" onclick="loadDemo7DayData()">โหลดข้อมูลจำลอง 7 วัน</button>
+          </div>
+
+          <div id="sheet-status" style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
+            * รองรับตารางที่มีคอลัมน์: Timestamp, Voltage, Current, Power, Energy, PF
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">2. ตั้งค่าอัตราค่าไฟฟ้าและประเภทการเชื่อมต่อ</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="elec-rate">อัตราค่าไฟฟ้าเฉลี่ย (บาท/หน่วย)</label>
+              <input type="number" id="elec-rate" value="4.18" step="0.01" oninput="analyzeLoadData()">
+            </div>
+            <div class="form-group">
+              <label for="grid-phase">ระบบไฟฟ้าของบ้านลูกค้า</label>
+              <select id="grid-phase" onchange="analyzeLoadData()">
+                <option value="1">1 เฟส (220V)</option>
+                <option value="3">3 เฟส (380V)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="system-goal">เป้าหมายการออกแบบระบบโซลาร์</label>
+            <select id="system-goal" onchange="analyzeLoadData()">
+              <option value="daytime" selected>เน้นลดค่าไฟช่วงกลางวัน (On-Grid ไม่ย้อนมิเตอร์)</option>
+              <option value="full">ชดเชยหน่วยไฟรวมทั้งวัน (On-Grid เต็มพื้นที่หลังคา)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">3. สรุปพฤติกรรมการใช้ไฟ (7-Day Load Summary)</div>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <div class="metric-label">การใช้ไฟรวมเฉลี่ย / วัน</div>
+              <div class="metric-value"><span id="daily-kwh">0.0</span> kWh</div>
+              <div class="metric-sub">ค่าไฟประมาณ <span id="monthly-bill">0</span> บ./เดือน</div>
+            </div>
+            <div class="metric-box highlight">
+              <div class="metric-label">โหลดช่วงกลางวัน (09:00–16:00)</div>
+              <div class="metric-value"><span id="daytime-kwh">0.0</span> kWh/วัน</div>
+              <div class="metric-sub">เฉลี่ย <span id="daytime-avg-w">0</span> W (สัดส่วน <span id="daytime-pct">0</span>%)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">กำลังไฟฟ้าสูงสุด (Peak Load)</div>
+              <div class="metric-value"><span id="peak-load-w">0</span> W</div>
+              <div class="metric-sub">กระแสสูงสุด ~<span id="peak-current-a">0.0</span> A</div>
+            </div>
+            <div class="metric-box highlight">
+              <div class="metric-label">ขนาดโซลาร์ที่แนะนำเบื้องต้น</div>
+              <div class="metric-value"><span id="rec-kwp">0.00</span> kWp</div>
+              <div class="metric-sub" id="roof-fit-note">รอข้อมูลการใช้ไฟ...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ฝั่งขวา: กราฟ Load Profile 24 ชั่วโมง และตารางรายชั่วโมง -->
+      <div>
+        <div class="card" style="height: calc(100% - 16px); display: flex; flex-direction: column;">
+          <div class="section-title">
+            <span>กราฟพฤติกรรมการใช้ไฟฟ้าเฉลี่ย 24 ชั่วโมง (Load Profile)</span>
+            <span class="badge-info" id="record-count-badge">0 รายการ</span>
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 8px 0;">
+            แถบสีทองแสดงช่วงเวลาที่แผงโซลาร์เซลล์ผลิตไฟฟ้าได้เต็มประสิทธิภาพ (09:00 – 16:00 น.)
+          </p>
+          
+          <div class="chart-container">
+            <canvas id="loadChart"></canvas>
+          </div>
+
+          <div style="margin-top: 16px; padding: 12px; background: var(--accent-gold-soft); border-radius: 8px; border: 1px solid #e2d1bc; font-size: 12px; line-height: 1.6;">
+            <strong style="color: var(--primary-brown);">💡 บทวิเคราะห์ทางวิศวกรรมเบื้องต้น:</strong>
+            <div id="engineering-advice" style="margin-top: 4px; color: var(--text-dark);">
+              กรุณาดึงข้อมูลจาก Google Sheets หรือกดปุ่ม <b>"โหลดข้อมูลจำลอง 7 วัน"</b> เพื่อดูกราฟการใช้ไฟและคำแนะนำขนาดระบบครับ
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="nav-footer">
+      <button type="button" class="tool-btn btn-secondary" style="flex: 0.4; padding: 14px;" onclick="switchPhase(1)">
+        ⬅ กลับไปแก้ไขพื้นที่หลังคา
+      </button>
+      <button type="button" class="next-step-btn" style="flex: 1;" onclick="alert('บันทึกข้อมูลการใช้ไฟ 7 วันเรียบร้อย! พร้อมส่งต่อค่า ' + document.getElementById('rec-kwp').textContent + ' kWp ไปหน้าออกแบบวางแผง & คำนวณ ROI ในขั้นตอนที่ 3 ครับ')">
+        บันทึกข้อมูลการใช้ไฟ & ไปขั้นตอนที่ 3 (ออกแบบวางแผง & ROI) ➔
       </button>
     </div>
   </div>
@@ -287,9 +428,8 @@
   <script>
     const API_KEY = "AIzaSyBaq7NhewGizVOJlbIqICrHTnPHBv2jeC8";
 
-    let map;
-    let geocoder;
-    let targetPin;
+    // ตัวแปรส่วนที่ 1 (หลังคา)
+    let map, geocoder, targetPin;
     let isDrawing = false;
     let roofPolygon = null;
     let roofCoords = [];
@@ -297,6 +437,14 @@
     let currentSunshineYear = 1750;
     let detectedAzimuthDeg = 180;
     let orientationFactor = 1.00;
+    let savedMaxPanels = 0;
+    let savedMaxKwp = 0;
+
+    // ตัวแปรส่วนที่ 2 (การใช้ไฟ 7 วัน)
+    let hourlyAvgWatts = new Array(24).fill(0);
+    let peakWatts = 0;
+    let totalRowsLoaded = 0;
+    let loadChartInstance = null;
 
     function initMap() {
       const defaultPos = { lat: 13.7563, lng: 100.5018 };
@@ -332,7 +480,6 @@
         }
       });
 
-      // ปรับสีกรอบและพื้นที่ Polygon ให้เข้ากับธีมน้ำตาล-ทองใหม่
       roofPolygon = new google.maps.Polygon({
         paths: [],
         strokeColor: "#C19A6B",
@@ -347,7 +494,6 @@
 
       map.addListener("click", (e) => {
         if (!e || !e.latLng) return;
-
         if (isDrawing) {
           addRoofPoint(e.latLng);
         } else {
@@ -355,13 +501,40 @@
           getSolarData(e.latLng.lat(), e.latLng.lng());
         }
       });
+
+      initEmptyChart();
     }
 
+    // สลับหน้าขั้นตอน 1 <-> 2
+    function switchPhase(stepNum) {
+      document.querySelectorAll(".phase-container").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".step").forEach(el => el.classList.remove("active"));
+
+      document.getElementById(`phase-${stepNum}`).classList.add("active");
+      document.getElementById(`nav-step-${stepNum}`).classList.add("active");
+
+      if (stepNum === 2 && totalRowsLoaded > 0) {
+        analyzeLoadData();
+      }
+    }
+
+    function goToPhase2() {
+      savedMaxPanels = parseInt(document.getElementById("max-panels").textContent) || 0;
+      savedMaxKwp = parseFloat(document.getElementById("max-kwp").textContent) || 0;
+
+      if (savedMaxPanels === 0) {
+        if (!confirm("ยังไม่ได้วาดกรอบหลังคา (รองรับ 0 แผง) ต้องการข้ามไปดูหน้าข้อมูลการใช้ไฟก่อนหรือไม่?")) {
+          return;
+        }
+      }
+      switchPhase(2);
+    }
+
+    // ================= ฟังก์ชันส่วนที่ 1 =================
     function addRoofPoint(latLng) {
       roofCoords.push(latLng);
       roofPolygon.setPaths(roofCoords);
 
-      // จุดมุมสีทอง #C19A6B ขอบสีน้ำตาลเข้ม #35281E
       const marker = new google.maps.Marker({
         position: latLng,
         map: map,
@@ -377,10 +550,7 @@
         }
       });
 
-      marker.addListener("drag", () => {
-        syncPolygonFromMarkers();
-      });
-
+      marker.addListener("drag", () => syncPolygonFromMarkers());
       vertexMarkers.push(marker);
       
       if (roofCoords.length >= 2) {
@@ -397,11 +567,7 @@
       const edgeHeading = google.maps.geometry.spherical.computeHeading(p1, p2);
       let normal1 = (edgeHeading + 90 + 360) % 360;
       let normal2 = (edgeHeading - 90 + 360) % 360;
-
-      const diff1 = Math.abs(180 - normal1);
-      const diff2 = Math.abs(180 - normal2);
-      detectedAzimuthDeg = diff1 <= diff2 ? normal1 : normal2;
-
+      detectedAzimuthDeg = Math.abs(180 - normal1) <= Math.abs(180 - normal2) ? normal1 : normal2;
       updateAzimuthUI(detectedAzimuthDeg, "คำนวณจากกรอบหลังคาที่วาด");
     }
 
@@ -431,16 +597,13 @@
     function syncPolygonFromMarkers() {
       roofCoords = vertexMarkers.map(m => m.getPosition());
       roofPolygon.setPaths(roofCoords);
-      if (roofCoords.length >= 2) {
-        calculateAzimuthFromEdge(roofCoords[0], roofCoords[1]);
-      }
+      if (roofCoords.length >= 2) calculateAzimuthFromEdge(roofCoords[0], roofCoords[1]);
       recalculateAll();
     }
 
     function undoLastPoint() {
       if (vertexMarkers.length === 0) return;
-      const lastMarker = vertexMarkers.pop();
-      lastMarker.setMap(null);
+      vertexMarkers.pop().setMap(null);
       roofCoords.pop();
       roofPolygon.setPaths(roofCoords);
       recalculateAll();
@@ -474,9 +637,7 @@
 
     function applyRoofPreset() {
       const presetVal = document.getElementById("roof-type").value;
-      if (presetVal !== "custom") {
-        document.getElementById("roof-pitch").value = presetVal;
-      }
+      if (presetVal !== "custom") document.getElementById("roof-pitch").value = presetVal;
       recalculateAll();
     }
 
@@ -494,6 +655,9 @@
       const maxPanels = Math.floor(areaUsable / panelArea);
       const maxKwp = (maxPanels * 550) / 1000;
 
+      savedMaxPanels = maxPanels;
+      savedMaxKwp = maxKwp;
+
       document.getElementById("area-2d").textContent = area2D.toFixed(2);
       document.getElementById("area-3d").textContent = area3D.toFixed(2);
       document.getElementById("area-usable").textContent = areaUsable.toFixed(2);
@@ -504,20 +668,16 @@
     function executeSearch() {
       const val = document.getElementById("search-box").value.trim();
       if (!val) return;
-
       const coordMatch = val.match(/^(-?\d+(\.\d+)?),\s*(-?\d+(\.\d+)?)$/);
       if (coordMatch) {
-        const lat = parseFloat(coordMatch[1]);
-        const lng = parseFloat(coordMatch[3]);
-        moveToLocation(new google.maps.LatLng(lat, lng), `${lat}, ${lng}`);
+        moveToLocation(new google.maps.LatLng(parseFloat(coordMatch[1]), parseFloat(coordMatch[3])), val);
         return;
       }
-
       geocoder.geocode({ address: val }, (results, status) => {
         if (status === "OK" && results[0]) {
           moveToLocation(results[0].geometry.location, results[0].formatted_address);
         } else {
-          alert("ไม่พบสถานที่นี้ (" + status + ") ลองพิมพ์ชื่อให้ชัดเจนขึ้น หรือวางพิกัด Lat, Lng แทนครับ");
+          alert("ไม่พบสถานที่นี้ (" + status + ")");
         }
       });
     }
@@ -533,21 +693,17 @@
     async function getSolarData(lat, lng) {
       const statusEl = document.getElementById("solar-api-status");
       statusEl.innerHTML = `<span class="badge-info">กำลังดึงข้อมูลความเข้มแสงจาก Google Solar API...</span>`;
-
       const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${lat}&location.longitude=${lng}&requiredQuality=BASE&key=${API_KEY}`;
 
       try {
         const response = await fetch(url);
         const data = await response.json();
-
         if (data.error) {
           statusEl.innerHTML = `<span style="color:#9a6b32;">พื้นที่นี้ยังไม่มีข้อมูล 3D ใน Solar API (ใช้ค่าเฉลี่ยแสงมาตรฐานของไทย 4.79 PSH แทน)</span>`;
           return;
         }
-
         currentSunshineYear = data.solarPotential.maxSunshineHoursPerYear;
         const psh = currentSunshineYear / 365;
-
         document.getElementById("sunshine-year").textContent = `${currentSunshineYear.toFixed(0)} ชม.`;
         document.getElementById("sunshine-source").textContent = "ข้อมูลจริงจาก Google Solar API";
         document.getElementById("peak-sun-hours").textContent = `${psh.toFixed(2)} ชม./วัน`;
@@ -570,13 +726,194 @@
       }
     }
 
-    function goToNextPhase() {
-      const panels = document.getElementById("max-panels").textContent;
-      if (parseInt(panels) === 0) {
-        alert("กรุณาวาดกรอบพื้นที่หลังคาบนแผนที่ให้ได้พื้นที่ก่อนไปขั้นตอนถัดไปครับ");
+    // ================= ฟังก์ชันส่วนที่ 2 (Google Sheets CSV & Load Profile) =================
+    async function fetchGoogleSheetCSV() {
+      const urlInput = document.getElementById("gsheet-url").value.trim();
+      const statusEl = document.getElementById("sheet-status");
+
+      if (!urlInput) {
+        alert("กรุณาวางลิงก์ Google Sheets (แบบ Publish to web .csv) ก่อนครับ");
         return;
       }
-      alert("บันทึกข้อมูลส่วนที่ 1 เรียบร้อย!\n- รองรับแผงสูงสุด: " + panels + " แผง\n- ทิศหลังคา: " + document.getElementById("azimuth-text").textContent + "\n- Peak Sun Hours: " + document.getElementById("peak-sun-hours").textContent + "\n\nพร้อมไปสร้างส่วนที่ 2 (เชื่อมต่อข้อมูลการใช้ไฟจาก Google Sheets) ต่อได้เลยครับ!");
+
+      statusEl.innerHTML = `<span class="badge-info">กำลังดึงข้อมูลจาก Google Sheets...</span>`;
+
+      try {
+        const res = await fetch(urlInput);
+        if (!res.ok) throw new Error("ไม่สามารถเข้าถึงไฟล์ได้ ตรวจสอบว่าตั้งค่า Publish to web เป็น CSV แล้ว");
+        const csvText = await res.text();
+        parseAndProcessCSV(csvText);
+        statusEl.innerHTML = `<span style="color:#166534; font-weight:bold;">✓ ดึงข้อมูลจาก Google Sheets สำเร็จ (${totalRowsLoaded} แถว)</span>`;
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:#b91c1c;">เกิดข้อผิดพลาด: ${err.message}</span>`;
+      }
+    }
+
+    function parseAndProcessCSV(csvText) {
+      const lines = csvText.trim().split(/\r?\n/);
+      if (lines.length < 2) {
+        alert("ไฟล์ไม่มีข้อมูลเพียงพอ");
+        return;
+      }
+
+      const hourlySums = new Array(24).fill(0);
+      const hourlyCounts = new Array(24).fill(0);
+      peakWatts = 0;
+      totalRowsLoaded = 0;
+
+      // วนลูปอ่านตั้งแต่แถวที่ 2 (ข้ามหัวตาราง)
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(",");
+        if (cols.length < 4) continue;
+
+        const timestampStr = cols[0].trim();
+        const powerW = parseFloat(cols[3]); // คอลัมน์ D คือ Power (W)
+
+        if (isNaN(powerW)) continue;
+
+        // ดึงชั่วโมง (0-23) จาก Timestamp
+        const dateObj = new Date(timestampStr);
+        let hour = !isNaN(dateObj.getTime()) ? dateObj.getHours() : (i - 1) % 24;
+
+        hourlySums[hour] += powerW;
+        hourlyCounts[hour] += 1;
+        if (powerW > peakWatts) peakWatts = powerW;
+        totalRowsLoaded++;
+      }
+
+      for (let h = 0; h < 24; h++) {
+        hourlyAvgWatts[h] = hourlyCounts[h] > 0 ? (hourlySums[h] / hourlyCounts[h]) : 0;
+      }
+
+      analyzeLoadData();
+    }
+
+    // โหลดข้อมูลจำลอง 7 วัน (บ้านพักอาศัยเปิดแอร์ช่วงบ่ายและกลางคืน)
+    function loadDemo7DayData() {
+      const sampleProfile = [
+        650, 580, 520, 480, 460, 550,   // 00:00 - 05:00
+        820, 1150, 1300, 1650, 2100, 2450, // 06:00 - 11:00
+        2800, 3100, 2950, 2600, 2200, 1950, // 12:00 - 17:00
+        2400, 2900, 3200, 2750, 1800, 950   // 18:00 - 23:00
+      ];
+      hourlyAvgWatts = [...sampleProfile];
+      peakWatts = 3850; // ค่าพีคตอนเปิดเครื่องทำน้ำอุ่น/แอร์พร้อมกัน
+      totalRowsLoaded = 168; // 24 ชม. x 7 วัน
+
+      document.getElementById("sheet-status").innerHTML = 
+        `<span style="color:#9a6b32; font-weight:bold;">✓ โหลดข้อมูลจำลอง 7 วัน (168 ชั่วโมง) เรียบร้อยแล้ว</span>`;
+      
+      analyzeLoadData();
+    }
+
+    function analyzeLoadData() {
+      if (totalRowsLoaded === 0) return;
+
+      const rate = parseFloat(document.getElementById("elec-rate").value) || 4.18;
+      const goal = document.getElementById("system-goal").value;
+      const psh = currentSunshineYear / 365;
+
+      // คำนวณหน่วยไฟรวมต่อวัน (kWh) และช่วงกลางวัน (09:00 - 16:00 น.)
+      let totalDailyWh = 0;
+      let daytimeWh = 0;
+
+      for (let h = 0; h < 24; h++) {
+        totalDailyWh += hourlyAvgWatts[h];
+        if (h >= 9 && h <= 16) {
+          daytimeWh += hourlyAvgWatts[h];
+        }
+      }
+
+      const dailyKwh = totalDailyWh / 1000;
+      const daytimeKwh = daytimeWh / 1000;
+      const daytimeAvgW = daytimeWh / 8; // เฉลี่ย 8 ชั่วโมง (09:00-16:00)
+      const daytimePct = dailyKwh > 0 ? (daytimeKwh / dailyKwh) * 100 : 0;
+      const monthlyBill = dailyKwh * 30 * rate;
+
+      // คำนวณขนาด kWp ที่เหมาะสม (เผื่อ System Loss 15% -> PR = 0.85)
+      const targetKwh = (goal === "daytime") ? daytimeKwh : dailyKwh;
+      let idealKwp = targetKwh / (psh * 0.85 * orientationFactor);
+
+      // เทียบกับพื้นที่หลังคาสูงสุดจากขั้นตอนที่ 1
+      let fitNote = "";
+      if (savedMaxKwp > 0) {
+        if (idealKwp <= savedMaxKwp) {
+          fitNote = `ติดตั้งได้พอดีหลังคา (หลังคารองรับสูงสุด ${savedMaxKwp.toFixed(2)} kWp)`;
+        } else {
+          fitNote = `พื้นที่หลังคาจำกัดที่ ${savedMaxKwp.toFixed(2)} kWp (จากที่ต้องการ ${idealKwp.toFixed(2)} kWp)`;
+          idealKwp = savedMaxKwp;
+        }
+      } else {
+        fitNote = `ยังไม่ได้ระบุพื้นที่หลังคาในขั้นตอนที่ 1`;
+      }
+
+      const recPanels = Math.max(1, Math.round((idealKwp * 1000) / 550));
+      const finalRecKwp = (recPanels * 550) / 1000;
+
+      // อัปเดตตัวเลขหน้าจอ
+      document.getElementById("daily-kwh").textContent = dailyKwh.toFixed(1);
+      document.getElementById("monthly-bill").textContent = monthlyBill.toLocaleString('th-TH', { maximumFractionDigits: 0 });
+      document.getElementById("daytime-kwh").textContent = daytimeKwh.toFixed(1);
+      document.getElementById("daytime-avg-w").textContent = daytimeAvgW.toFixed(0);
+      document.getElementById("daytime-pct").textContent = daytimePct.toFixed(0);
+      document.getElementById("peak-load-w").textContent = peakWatts.toLocaleString('th-TH');
+      document.getElementById("peak-current-a").textContent = (peakWatts / 220).toFixed(1);
+      document.getElementById("rec-kwp").textContent = finalRecKwp.toFixed(2);
+      document.getElementById("roof-fit-note").textContent = fitNote;
+      document.getElementById("record-count-badge").textContent = `${totalRowsLoaded} รายการ`;
+
+      // อัปเดตคำแนะนำทางวิศวกรรม
+      document.getElementById("engineering-advice").innerHTML = 
+        `จากข้อมูล 7 วัน บ้านลูกค้าใช้ไฟช่วงกลางวัน (09:00–16:00 น.) เฉลี่ย <b>${daytimeAvgW.toFixed(0)} W</b> (${daytimeKwh.toFixed(1)} หน่วย/วัน) ` +
+        `ระบบแนะนำติดตั้งขนาด <b>${finalRecKwp.toFixed(2)} kWp (แผง 550W จำนวน ${recPanels} แผง)</b> ` +
+        `โดยควรเลือกใช้อินเวอร์เตอร์ขนาดไม่ต่ำกว่า <b>${Math.ceil(finalRecKwp)} kW</b> และติดตั้งระบบกันย้อน (Zero Export) เพื่อป้องกันไฟไหลย้อนเข้าสายส่งการไฟฟ้าครับ`;
+
+      updateChart();
+    }
+
+    function initEmptyChart() {
+      const ctx = document.getElementById("loadChart").getContext("2d");
+      const labels = Array.from({ length: 24 }, (_, i) => `${i.toString().padStart(2, '0')}:00`);
+
+      loadChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'กำลังไฟฟ้าเฉลี่ย (Watt)',
+            data: new Array(24).fill(0),
+            backgroundColor: labels.map((_, h) => (h >= 9 && h <= 16) ? '#C19A6B' : '#35281E'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` เฉลี่ย: ${ctx.parsed.y.toFixed(0)} W (${(ctx.parsed.y / 1000).toFixed(2)} kWh)`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'กำลังไฟฟ้า (Watt)' }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!loadChartInstance) return;
+      loadChartInstance.data.datasets[0].data = hourlyAvgWatts;
+      loadChartInstance.update();
     }
   </script>
 
