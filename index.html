@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SOLAR PROM</title>
+  <title>SOLAR PROM - ระบบสำรวจพื้นที่หลังคาและประเมินต้นทุนโซลาร์เซลล์</title>
   <!-- โหลด Chart.js สำหรับพล็อตกราฟการใช้ไฟ 24 ชม. -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -36,8 +36,7 @@
       width: 38px; height: 38px; background: var(--accent-gold); border-radius: 8px;
       display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--primary-brown); font-size: 21px;
     }
-    .logo-text h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; font-weight: 700; }
-    .logo-text span { font-size: 11px; color: #d6c7b6; display: block; margin-top: 1px; }
+    .logo-text h1 { margin: 0; font-size: 21px; letter-spacing: 0.8px; font-weight: 800; }
 
     .stepper { display: flex; gap: 8px; flex-wrap: wrap; }
     .step {
@@ -182,19 +181,18 @@
     <div class="logo-area">
       <div class="logo-icon">☀</div>
       <div class="logo-text">
-        <h1>Solar prom</h1>
-        <span>Smart Solar Rooftop & Cost Estimator</span>
+        <h1>SOLAR PROM</h1>
       </div>
     </div>
     <div class="stepper">
-      <div class="step active" id="nav-step-1" onclick="switchPhase(1)"><span class="step-num">1</span> พื้นที่หลังคา & แสง</div>
-      <div class="step" id="nav-step-2" onclick="switchPhase(2)"><span class="step-num">2</span> ข้อมูลการใช้ไฟ (7 วัน)</div>
+      <div class="step active" id="nav-step-1" onclick="switchPhase(1)"><span class="step-num">1</span> พื้นที่หลังคา</div>
+      <div class="step" id="nav-step-2" onclick="switchPhase(2)"><span class="step-num">2</span> ข้อมูลการใช้ไฟฟ้า</div>
       <div class="step" id="nav-step-3" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">3</span> ออกแบบวางแผง & ROI</div>
       <div class="step" id="nav-step-4" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">4</span> ใบเสนอราคา (BOQ)</div>
     </div>
   </header>
 
-  <!-- ==================== ขั้นตอนที่ 1: พื้นที่หลังคา & แสง ==================== -->
+  <!-- ==================== ขั้นตอนที่ 1: พื้นที่หลังคา ==================== -->
   <div class="phase-container active" id="phase-1">
     <div id="map-container">
       <div id="search-container">
@@ -306,12 +304,12 @@
       </div>
 
       <button type="button" class="next-step-btn" onclick="goToPhase2()">
-        บันทึกข้อมูลพื้นที่หลังคา & ไปขั้นตอนที่ 2 (ข้อมูลการใช้ไฟ) ➔
+        บันทึกข้อมูลพื้นที่หลังคา & ไปขั้นตอนที่ 2 (ข้อมูลการใช้ไฟฟ้า) ➔
       </button>
     </div>
   </div>
 
-  <!-- ==================== ขั้นตอนที่ 2: ข้อมูลการใช้ไฟ (7 วัน) ==================== -->
+  <!-- ==================== ขั้นตอนที่ 2: ข้อมูลการใช้ไฟฟ้า ==================== -->
   <div class="phase-container" id="phase-2">
     <div class="phase2-wrapper">
       
@@ -389,7 +387,7 @@
         </div>
       </div>
 
-      <!-- ฝั่งขวา: กราฟ Load Profile 24 ชั่วโมง และตารางรายชั่วโมง -->
+      <!-- ฝั่งขวา: กราฟ Load Profile 24 ชั่วโมง -->
       <div>
         <div class="card" style="height: calc(100% - 16px); display: flex; flex-direction: column;">
           <div class="section-title">
@@ -419,8 +417,8 @@
       <button type="button" class="tool-btn btn-secondary" style="flex: 0.4; padding: 14px;" onclick="switchPhase(1)">
         ⬅ กลับไปแก้ไขพื้นที่หลังคา
       </button>
-      <button type="button" class="next-step-btn" style="flex: 1;" onclick="alert('บันทึกข้อมูลการใช้ไฟ 7 วันเรียบร้อย! พร้อมส่งต่อค่า ' + document.getElementById('rec-kwp').textContent + ' kWp ไปหน้าออกแบบวางแผง & คำนวณ ROI ในขั้นตอนที่ 3 ครับ')">
-        บันทึกข้อมูลการใช้ไฟ & ไปขั้นตอนที่ 3 (ออกแบบวางแผง & ROI) ➔
+      <button type="button" class="next-step-btn" style="flex: 1;" onclick="alert('บันทึกข้อมูลการใช้ไฟฟ้าเรียบร้อย! พร้อมส่งต่อค่า ' + document.getElementById('rec-kwp').textContent + ' kWp ไปหน้าออกแบบวางแผง & คำนวณ ROI ในขั้นตอนที่ 3 ครับ')">
+        บันทึกข้อมูลการใช้ไฟฟ้า & ไปขั้นตอนที่ 3 (ออกแบบวางแผง & ROI) ➔
       </button>
     </div>
   </div>
@@ -523,7 +521,7 @@
       savedMaxKwp = parseFloat(document.getElementById("max-kwp").textContent) || 0;
 
       if (savedMaxPanels === 0) {
-        if (!confirm("ยังไม่ได้วาดกรอบหลังคา (รองรับ 0 แผง) ต้องการข้ามไปดูหน้าข้อมูลการใช้ไฟก่อนหรือไม่?")) {
+        if (!confirm("ยังไม่ได้วาดกรอบหลังคา (รองรับ 0 แผง) ต้องการข้ามไปดูหน้าข้อมูลการใช้ไฟฟ้าก่อนหรือไม่?")) {
           return;
         }
       }
@@ -761,19 +759,21 @@
       peakWatts = 0;
       totalRowsLoaded = 0;
 
-      // วนลูปอ่านตั้งแต่แถวที่ 2 (ข้ามหัวตาราง)
       for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(",");
+        // แยกคอลัมน์ CSV โดยรองรับกรณีมีเครื่องหมาย " ครอบวันที่ที่มีลูกน้ำ
+        const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(",");
         if (cols.length < 4) continue;
 
-        const timestampStr = cols[0].trim();
-        const powerW = parseFloat(cols[3]); // คอลัมน์ D คือ Power (W)
+        const cleanCols = cols.map(c => c.replace(/^"|"$/g, "").trim());
+        const timestampStr = cleanCols[0];
+        const powerW = parseFloat(cleanCols[3]);
 
         if (isNaN(powerW)) continue;
 
-        // ดึงชั่วโมง (0-23) จาก Timestamp
-        const dateObj = new Date(timestampStr);
-        let hour = !isNaN(dateObj.getTime()) ? dateObj.getHours() : (i - 1) % 24;
+        // ดึงเลขชั่วโมง (0-23) จากรูปแบบ HH:MM โดยตรง รองรับทั้งวันที่แบบไทยและสากล
+        const timeMatch = timestampStr.match(/(\d{1,2}):\d{2}/);
+        let hour = timeMatch ? parseInt(timeMatch[1], 10) : (i - 1) % 24;
+        if (hour < 0 || hour > 23) hour = (i - 1) % 24;
 
         hourlySums[hour] += powerW;
         hourlyCounts[hour] += 1;
@@ -797,8 +797,8 @@
         2400, 2900, 3200, 2750, 1800, 950   // 18:00 - 23:00
       ];
       hourlyAvgWatts = [...sampleProfile];
-      peakWatts = 3850; // ค่าพีคตอนเปิดเครื่องทำน้ำอุ่น/แอร์พร้อมกัน
-      totalRowsLoaded = 168; // 24 ชม. x 7 วัน
+      peakWatts = 3850;
+      totalRowsLoaded = 168;
 
       document.getElementById("sheet-status").innerHTML = 
         `<span style="color:#9a6b32; font-weight:bold;">✓ โหลดข้อมูลจำลอง 7 วัน (168 ชั่วโมง) เรียบร้อยแล้ว</span>`;
@@ -813,7 +813,6 @@
       const goal = document.getElementById("system-goal").value;
       const psh = currentSunshineYear / 365;
 
-      // คำนวณหน่วยไฟรวมต่อวัน (kWh) และช่วงกลางวัน (09:00 - 16:00 น.)
       let totalDailyWh = 0;
       let daytimeWh = 0;
 
@@ -826,15 +825,13 @@
 
       const dailyKwh = totalDailyWh / 1000;
       const daytimeKwh = daytimeWh / 1000;
-      const daytimeAvgW = daytimeWh / 8; // เฉลี่ย 8 ชั่วโมง (09:00-16:00)
+      const daytimeAvgW = daytimeWh / 8;
       const daytimePct = dailyKwh > 0 ? (daytimeKwh / dailyKwh) * 100 : 0;
       const monthlyBill = dailyKwh * 30 * rate;
 
-      // คำนวณขนาด kWp ที่เหมาะสม (เผื่อ System Loss 15% -> PR = 0.85)
       const targetKwh = (goal === "daytime") ? daytimeKwh : dailyKwh;
       let idealKwp = targetKwh / (psh * 0.85 * orientationFactor);
 
-      // เทียบกับพื้นที่หลังคาสูงสุดจากขั้นตอนที่ 1
       let fitNote = "";
       if (savedMaxKwp > 0) {
         if (idealKwp <= savedMaxKwp) {
@@ -850,7 +847,6 @@
       const recPanels = Math.max(1, Math.round((idealKwp * 1000) / 550));
       const finalRecKwp = (recPanels * 550) / 1000;
 
-      // อัปเดตตัวเลขหน้าจอ
       document.getElementById("daily-kwh").textContent = dailyKwh.toFixed(1);
       document.getElementById("monthly-bill").textContent = monthlyBill.toLocaleString('th-TH', { maximumFractionDigits: 0 });
       document.getElementById("daytime-kwh").textContent = daytimeKwh.toFixed(1);
@@ -862,7 +858,6 @@
       document.getElementById("roof-fit-note").textContent = fitNote;
       document.getElementById("record-count-badge").textContent = `${totalRowsLoaded} รายการ`;
 
-      // อัปเดตคำแนะนำทางวิศวกรรม
       document.getElementById("engineering-advice").innerHTML = 
         `จากข้อมูล 7 วัน บ้านลูกค้าใช้ไฟช่วงกลางวัน (09:00–16:00 น.) เฉลี่ย <b>${daytimeAvgW.toFixed(0)} W</b> (${daytimeKwh.toFixed(1)} หน่วย/วัน) ` +
         `ระบบแนะนำติดตั้งขนาด <b>${finalRecKwp.toFixed(2)} kWp (แผง 550W จำนวน ${recPanels} แผง)</b> ` +
