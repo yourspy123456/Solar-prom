@@ -203,7 +203,7 @@
       <div id="map"></div>
       <div class="map-overlay-tip" id="map-tip">
         <b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง/ทิศทางอัตโนมัติ<br>
-        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา
+        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา (ลูกศรสีแดงจะชี้ทิศรับแดดให้อัตโนมัติ)
       </div>
     </div>
 
@@ -432,6 +432,8 @@
     let roofPolygon = null;
     let roofCoords = [];
     let vertexMarkers = [];
+    let directionArrowLine = null; // ลูกศรชี้ทิศรับแดดบนแผนที่
+    let lastSolarData = null;      // เก็บข้อมูล 3D ล่าสุดจาก Google Solar API
     let currentSunshineYear = 1750;
     let detectedAzimuthDeg = 180;
     let orientationFactor = 1.00;
@@ -528,7 +530,7 @@
       switchPhase(2);
     }
 
-    // ================= ฟังก์ชันส่วนที่ 1 =================
+    // ================= ฟังก์ชันส่วนที่ 1 (อัปเกรดความแม่นยำทิศทาง + ลูกศร) =================
     function addRoofPoint(latLng) {
       roofCoords.push(latLng);
       roofPolygon.setPaths(roofCoords);
@@ -552,26 +554,135 @@
       vertexMarkers.push(marker);
       
       if (roofCoords.length >= 2) {
-        calculateAzimuthFromEdge(roofCoords[0], roofCoords[1]);
+        analyzePolygonOrientation();
       }
 
       document.getElementById("map-tip").innerHTML = 
-        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>คลิกมุมถัดไปเพื่อสร้างกรอบหลังคา`;
+        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>ลูกศรสีแดงชี้ทิศรับแดดอัตโนมัติ (หากชี้ผิดฝั่ง กดปุ่มสลับด้าน 180° ด้านขวา)`;
 
       recalculateAll();
     }
 
-    function calculateAzimuthFromEdge(p1, p2) {
-      const edgeHeading = google.maps.geometry.spherical.computeHeading(p1, p2);
-      let normal1 = (edgeHeading + 90 + 360) % 360;
-      let normal2 = (edgeHeading - 90 + 360) % 360;
+    /**
+     * วิเคราะห์ทิศทางรับแดดอัตโนมัติ:
+     * 1. หากมีข้อมูล 3D จาก Google Solar API ในจุดที่วาด -> จับคู่ผืนหลังคา (roofSegment) ที่ตรงกันทันที
+     * 2. หากไม่มีข้อมูล 3D -> หาด้านขอบที่ยาวที่สุด (Longest Edge) แล้วตั้งฉากเข้าหาทิศใต้
+     */
+    function analyzePolygonOrientation() {
+      if (roofCoords.length < 2) return;
+
+      const centroid = getPolygonCentroid(roofCoords);
+
+      // 1. ตรวจสอบข้อมูล 3D จาก Google Solar API ก่อน (แม่นยำสูงสุด แยกฝั่งทรงจั่วได้)
+      if (roofCoords.length >= 3 && lastSolarData && lastSolarData.solarPotential && lastSolarData.solarPotential.roofSegmentStats) {
+        const matchedSeg = findMatchingRoofSegment(centroid, lastSolarData.solarPotential.roofSegmentStats);
+        if (matchedSeg && matchedSeg.azimuthDegrees !== undefined) {
+          detectedAzimuthDeg = matchedSeg.azimuthDegrees;
+          updateAzimuthUI(detectedAzimuthDeg, "3D Solar API (ตรงตามผืนหลังคา)");
+          
+          // อัปเดตมุมเอียงจริงของผืนหลังคานี้ด้วย
+          if (matchedSeg.pitchDegrees !== undefined) {
+            document.getElementById("roof-type").value = "custom";
+            document.getElementById("roof-pitch").value = Math.round(matchedSeg.pitchDegrees);
+          }
+          drawDirectionArrow(centroid, detectedAzimuthDeg);
+          return;
+        }
+      }
+
+      // 2. กรณีไม่มีข้อมูล 3D -> วนลูปหาเส้นขอบที่ยาวที่สุด (Longest Edge) ของ Polygon
+      let maxDist = -1;
+      let bestP1 = roofCoords[0];
+      let bestP2 = roofCoords[1];
+
+      const edgeCount = roofCoords.length >= 3 ? roofCoords.length : 1;
+      for (let i = 0; i < edgeCount; i++) {
+        const p1 = roofCoords[i];
+        const p2 = roofCoords[(i + 1) % roofCoords.length];
+        const dist = google.maps.geometry.spherical.computeDistanceBetween(p1, p2);
+        if (dist > maxDist) {
+          maxDist = dist;
+          bestP1 = p1;
+          bestP2 = p2;
+        }
+      }
+
+      const edgeHeading = google.maps.geometry.spherical.computeHeading(bestP1, bestP2);
+      const normal1 = (edgeHeading + 90 + 360) % 360;
+      const normal2 = (edgeHeading - 90 + 360) % 360;
       detectedAzimuthDeg = Math.abs(180 - normal1) <= Math.abs(180 - normal2) ? normal1 : normal2;
-      updateAzimuthUI(detectedAzimuthDeg, "คำนวณจากกรอบหลังคาที่วาด");
+
+      updateAzimuthUI(detectedAzimuthDeg, "คำนวณจากแนวชายคาที่ยาวที่สุด");
+      drawDirectionArrow(centroid, detectedAzimuthDeg);
+    }
+
+    function findMatchingRoofSegment(centroid, segments) {
+      let bestSeg = null;
+      let minDist = Infinity;
+
+      segments.forEach(seg => {
+        if (!seg.center) return;
+        const segCenter = new google.maps.LatLng(seg.center.latitude, seg.center.longitude);
+        const dist = google.maps.geometry.spherical.computeDistanceBetween(centroid, segCenter);
+        if (dist < 15 && dist < minDist) {
+          minDist = dist;
+          bestSeg = seg;
+        }
+      });
+      return bestSeg;
+    }
+
+    function getPolygonCentroid(coords) {
+      let latSum = 0, lngSum = 0;
+      coords.forEach(c => {
+        latSum += c.lat();
+        lngSum += c.lng();
+      });
+      return new google.maps.LatLng(latSum / coords.length, lngSum / coords.length);
+    }
+
+    // วาดลูกศรชี้ทิศรับแดดบนแผนที่ให้เห็นด้วยตาเปล่า
+    function drawDirectionArrow(centroid, azimuthDeg) {
+      if (directionArrowLine) {
+        directionArrowLine.setMap(null);
+      }
+      if (roofCoords.length < 2) return;
+
+      const bounds = new google.maps.LatLngBounds();
+      roofCoords.forEach(pt => bounds.extend(pt));
+      const span = google.maps.geometry.spherical.computeDistanceBetween(bounds.getSouthWest(), bounds.getNorthEast());
+      const arrowLen = Math.max(3.5, Math.min(span * 0.38, 16));
+
+      const tip = google.maps.geometry.spherical.computeOffset(centroid, arrowLen, azimuthDeg);
+
+      directionArrowLine = new google.maps.Polyline({
+        path: [centroid, tip],
+        geodesic: true,
+        strokeColor: "#FF3B30",
+        strokeOpacity: 1.0,
+        strokeWeight: 3.5,
+        icons: [{
+          icon: {
+            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+            scale: 4,
+            fillColor: "#FF3B30",
+            fillOpacity: 1,
+            strokeWeight: 1.5,
+            strokeColor: "#FFFFFF"
+          },
+          offset: "100%"
+        }],
+        map: map,
+        zIndex: 998
+      });
     }
 
     function flipAzimuth180() {
       detectedAzimuthDeg = (detectedAzimuthDeg + 180) % 360;
       updateAzimuthUI(detectedAzimuthDeg, "สลับด้านรับแดดด้วยตนเอง");
+      if (roofCoords.length >= 2) {
+        drawDirectionArrow(getPolygonCentroid(roofCoords), detectedAzimuthDeg);
+      }
     }
 
     function updateAzimuthUI(deg, sourceText) {
@@ -595,7 +706,7 @@
     function syncPolygonFromMarkers() {
       roofCoords = vertexMarkers.map(m => m.getPosition());
       roofPolygon.setPaths(roofCoords);
-      if (roofCoords.length >= 2) calculateAzimuthFromEdge(roofCoords[0], roofCoords[1]);
+      if (roofCoords.length >= 2) analyzePolygonOrientation();
       recalculateAll();
     }
 
@@ -604,6 +715,11 @@
       vertexMarkers.pop().setMap(null);
       roofCoords.pop();
       roofPolygon.setPaths(roofCoords);
+      if (roofCoords.length >= 2) {
+        analyzePolygonOrientation();
+      } else if (directionArrowLine) {
+        directionArrowLine.setMap(null);
+      }
       recalculateAll();
     }
 
@@ -612,6 +728,10 @@
       roofPolygon.setPaths([]);
       vertexMarkers.forEach(m => m.setMap(null));
       vertexMarkers = [];
+      if (directionArrowLine) {
+        directionArrowLine.setMap(null);
+        directionArrowLine = null;
+      }
       recalculateAll();
     }
 
@@ -697,9 +817,11 @@
         const response = await fetch(url);
         const data = await response.json();
         if (data.error) {
+          lastSolarData = null;
           statusEl.innerHTML = `<span style="color:#9a6b32;">พื้นที่นี้ยังไม่มีข้อมูล 3D ใน Solar API (ใช้ค่าเฉลี่ยแสงมาตรฐานของไทย 4.79 PSH แทน)</span>`;
           return;
         }
+        lastSolarData = data;
         currentSunshineYear = data.solarPotential.maxSunshineHoursPerYear;
         const psh = currentSunshineYear / 365;
         document.getElementById("sunshine-year").textContent = `${currentSunshineYear.toFixed(0)} ชม.`;
@@ -707,7 +829,9 @@
         document.getElementById("peak-sun-hours").textContent = `${psh.toFixed(2)} ชม./วัน`;
         statusEl.innerHTML = `<span class="badge-info" style="background:#f9f5f0; color:#35281E; border: 1px solid #C19A6B;">✓ ดึงข้อมูลแสงแดดสำเร็จ (พิกัด ${lat.toFixed(5)}, ${lng.toFixed(5)})</span>`;
 
-        if (roofCoords.length < 2 && data.solarPotential.roofSegmentStats && data.solarPotential.roofSegmentStats.length > 0) {
+        if (roofCoords.length >= 2) {
+          analyzePolygonOrientation();
+        } else if (data.solarPotential.roofSegmentStats && data.solarPotential.roofSegmentStats.length > 0) {
           const mainSegment = data.solarPotential.roofSegmentStats[0];
           if (mainSegment.azimuthDegrees !== undefined) {
             detectedAzimuthDeg = mainSegment.azimuthDegrees;
@@ -720,6 +844,7 @@
           }
         }
       } catch (err) {
+        lastSolarData = null;
         statusEl.innerHTML = `<span style="color:#b91c1c;">ไม่สามารถเชื่อมต่อ Solar API ได้ (ใช้ค่าเฉลี่ยมาตรฐานแทน)</span>`;
       }
     }
