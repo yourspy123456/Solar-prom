@@ -127,6 +127,31 @@
       border-radius: 6px; font-size: 13px; background: white; color: var(--text-dark);
     }
 
+    /* กล่องภาพจำลองหน้าตัดความชันหลังคาแบบ Real-time */
+    .pitch-visual-box {
+      background: #f5f1ec;
+      border: 1px solid #e2d1bc;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pitch-visual-desc {
+      flex: 1;
+      font-size: 11.5px;
+      color: var(--text-dark);
+      line-height: 1.45;
+    }
+    .pitch-visual-desc strong {
+      color: var(--primary-brown);
+      font-size: 12.5px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
     .azimuth-auto-box {
       background: var(--accent-gold-soft); border: 1px solid #e2d1bc; border-radius: 6px;
       padding: 8px 10px; font-size: 12px; color: var(--primary-brown);
@@ -216,20 +241,40 @@
           <button type="button" class="tool-btn btn-secondary" onclick="clearPolygon()">ล้างทั้งหมด</button>
         </div>
 
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="roof-type">ทรงหลังคา (กำหนดมุมเอียงอัตโนมัติ)</label>
+        <div class="form-grid" style="grid-template-columns: 1.45fr 0.75fr;">
+          <div class="form-group" style="margin-bottom: 4px;">
+            <label for="roof-type">รูปแบบหลังคา / อาคาร (เทียบมุมเอียงอัตโนมัติ)</label>
             <select id="roof-type" onchange="applyRoofPreset()">
-              <option value="0">ดาดฟ้า / หลังคาแบน (0°)</option>
-              <option value="10" selected>เพิงหมาแหงน / เมทัลชีท (10°)</option>
-              <option value="20">ทรงจั่ว / ปั้นหยาลาดน้อย (20°)</option>
-              <option value="30">ทรงจั่ว / ปั้นหยาลาดมาก (30°)</option>
-              <option value="custom">กำหนดองศาเอง...</option>
+              <option value="0">ดาดฟ้าคอนกรีต / อาคารพาณิชย์ (0°)</option>
+              <option value="10" selected>เพิงหมาแหงน / โรงจอดรถ / โกดังเมทัลชีท (10°)</option>
+              <option value="20">บ้านจัดสรรสมัยใหม่ / โมเดิร์น (ปั้นหยา/จั่วเตี้ย 20°)</option>
+              <option value="30">บ้านเดี่ยวทรงไทยประยุกต์ / หลังคาจั่วสูง (30°)</option>
+              <option value="custom">วัดจริงหน้างาน (ระบุองศาเอง...)</option>
             </select>
           </div>
-          <div class="form-group">
-            <label for="roof-pitch">มุมความลาดเอียง (องศา θ)</label>
-            <input type="number" id="roof-pitch" value="10" min="0" max="60" oninput="recalculateAll()">
+          <div class="form-group" style="margin-bottom: 4px;">
+            <label for="roof-pitch">มุมเอียง (องศา θ)</label>
+            <input type="number" id="roof-pitch" value="10" min="0" max="60" oninput="onPitchInput()">
+          </div>
+        </div>
+
+        <!-- ภาพจำลองหน้าตัดความชันหลังคาแบบ Real-time ให้ผู้ใช้เทียบด้วยตาเปล่า -->
+        <div class="pitch-visual-box">
+          <svg id="pitch-svg" width="115" height="58" viewBox="0 0 115 58" style="flex-shrink:0; background:white; border-radius:6px; border:1px solid #dfd6cb;">
+            <!-- เส้นฐานแนวราบ -->
+            <line x1="12" y1="46" x2="103" y2="46" stroke="#a39689" stroke-width="1.5" stroke-dasharray="3,2"/>
+            <!-- เส้นโค้งบอกมุม -->
+            <path id="pitch-arc" d="" fill="none" stroke="#C19A6B" stroke-width="1.5"/>
+            <!-- เส้นหลังคาเอียง -->
+            <line id="pitch-roof-line" x1="15" y1="46" x2="98" y2="31" stroke="#35281E" stroke-width="4" stroke-linecap="round"/>
+            <!-- แผงโซลาร์บนหลังคา -->
+            <line id="pitch-panel-line" x1="25" y1="41" x2="88" y2="30" stroke="#C19A6B" stroke-width="3" stroke-linecap="round"/>
+            <!-- ตัวเลของศา -->
+            <text id="pitch-svg-text" x="62" y="16" font-size="11" font-weight="bold" fill="#35281E">θ = 10°</text>
+          </svg>
+          <div class="pitch-visual-desc" id="pitch-guide-text">
+            <strong>เพิงหมาแหงน / หลังคาเมทัลชีท (10°)</strong>
+            หลังคาลาดเอียงด้านเดียว ความชันต่ำ เหมาะกับแผ่นเมทัลชีทและโรงจอดรถ (พื้นที่ผิวจริงเพิ่มขึ้น +1.5%)
           </div>
         </div>
 
@@ -503,6 +548,7 @@
         }
       });
 
+      updatePitchVisual(10);
       initEmptyChart();
     }
 
@@ -529,6 +575,84 @@
         }
       }
       switchPhase(2);
+    }
+
+    // ================= ฟังก์ชันภาพจำลองหน้าตัดความชันหลังคา =================
+    function applyRoofPreset() {
+      const presetVal = document.getElementById("roof-type").value;
+      if (presetVal !== "custom") {
+        document.getElementById("roof-pitch").value = presetVal;
+      }
+      recalculateAll();
+    }
+
+    function onPitchInput() {
+      document.getElementById("roof-type").value = "custom";
+      recalculateAll();
+    }
+
+    function updatePitchVisual(deg) {
+      const clampedDeg = Math.max(0, Math.min(60, deg));
+      const rad = clampedDeg * (Math.PI / 180);
+
+      // จุดหมุนมุมซ้ายล่างของหลังคา (15, 46) ความยาวเส้นหลังคา 82px
+      const x1 = 15, y1 = 46;
+      const len = 82;
+      const x2 = x1 + len * Math.cos(rad);
+      const y2 = y1 - len * Math.sin(rad);
+
+      const roofLine = document.getElementById("pitch-roof-line");
+      roofLine.setAttribute("x2", x2.toFixed(1));
+      roofLine.setAttribute("y2", y2.toFixed(1));
+
+      // เส้นแผงโซลาร์วางขนานด้านบนหลังคา (ยกสูงขึ้น 4.5px ตั้งฉาก)
+      const offset = 4.5;
+      const nx = -Math.sin(rad) * offset;
+      const ny = -Math.cos(rad) * offset;
+      const px1 = x1 + 10 * Math.cos(rad) + nx;
+      const py1 = y1 - 10 * Math.sin(rad) + ny;
+      const px2 = x1 + 72 * Math.cos(rad) + nx;
+      const py2 = y1 - 72 * Math.sin(rad) + ny;
+
+      const panelLine = document.getElementById("pitch-panel-line");
+      panelLine.setAttribute("x1", px1.toFixed(1));
+      panelLine.setAttribute("y1", py1.toFixed(1));
+      panelLine.setAttribute("x2", px2.toFixed(1));
+      panelLine.setAttribute("y2", py2.toFixed(1));
+
+      // เส้นโค้งบอกมุม
+      const arcEl = document.getElementById("pitch-arc");
+      if (clampedDeg > 0) {
+        const r = 24;
+        const ax = x1 + r * Math.cos(rad);
+        const ay = y1 - r * Math.sin(rad);
+        arcEl.setAttribute("d", `M ${x1 + r} ${y1} A ${r} ${r} 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)}`);
+      } else {
+        arcEl.setAttribute("d", "");
+      }
+
+      document.getElementById("pitch-svg-text").textContent = `θ = ${clampedDeg}°`;
+
+      // อัปเดตคำอธิบายตามช่วงองศาให้เข้าใจง่าย
+      const areaGainPct = ((1 / Math.cos(rad) - 1) * 100).toFixed(1);
+      let title = "";
+      let desc = "";
+
+      if (clampedDeg <= 3) {
+        title = `ดาดฟ้าคอนกรีต / หลังคาแบน (${clampedDeg}°)`;
+        desc = `พื้นเรียบไม่มีความชัน เหมาะกับตึกแถว/อาคารพาณิชย์ (พื้นที่ผิวจริงเท่ากับภาพฉาย +0.0%)`;
+      } else if (clampedDeg <= 14) {
+        title = `เพิงหมาแหงน / โรงจอดรถ / โกดังเมทัลชีท (${clampedDeg}°)`;
+        desc = `ลาดเอียงต่ำระบายน้ำฝน เป็นมุมรับแดดที่ดีที่สุดของไทย (พื้นที่ผิวจริงเพิ่มขึ้น +${areaGainPct}%)`;
+      } else if (clampedDeg <= 24) {
+        title = `บ้านจัดสรรสมัยใหม่ / โมเดิร์น (${clampedDeg}°)`;
+        desc = `หลังคาปั้นหยาหรือทรงจั่วมาตรฐานโครงการยุคใหม่ ไม่สูงมาก (พื้นที่ผิวจริงเพิ่มขึ้น +${areaGainPct}%)`;
+      } else {
+        title = `บ้านเดี่ยวทรงไทยประยุกต์ / หลังคาจั่วสูง (${clampedDeg}°)`;
+        desc = `หลังคาทรงสูงโปร่งระบายความร้อนดี พื้นที่หลังคาเอียงเพิ่มขึ้นมาก (+${areaGainPct}%)`;
+      }
+
+      document.getElementById("pitch-guide-text").innerHTML = `<strong>${title}</strong>${desc}`;
     }
 
     // ================= ฟังก์ชันส่วนที่ 1 (ตรวจจับทิศทาง + พระอาทิตย์และลำแสง) =================
@@ -564,17 +688,12 @@
       recalculateAll();
     }
 
-    /**
-     * วิเคราะห์ทิศทางรับแดดอัตโนมัติ:
-     * 1. หากมีข้อมูล 3D จาก Google Solar API ในจุดที่วาด -> จับคู่ผืนหลังคา (roofSegment) ที่ตรงกันทันที
-     * 2. หากไม่มีข้อมูล 3D -> หาด้านขอบที่ยาวที่สุด (Longest Edge) แล้วตั้งฉากเข้าหาทิศใต้
-     */
     function analyzePolygonOrientation() {
       if (roofCoords.length < 2) return;
 
       const centroid = getPolygonCentroid(roofCoords);
 
-      // 1. ตรวจสอบข้อมูล 3D จาก Google Solar API ก่อน (แม่นยำสูงสุด แยกฝั่งทรงจั่วได้)
+      // 1. ตรวจสอบข้อมูล 3D จาก Google Solar API ก่อน
       if (roofCoords.length >= 3 && lastSolarData && lastSolarData.solarPotential && lastSolarData.solarPotential.roofSegmentStats) {
         const matchedSeg = findMatchingRoofSegment(centroid, lastSolarData.solarPotential.roofSegmentStats);
         if (matchedSeg && matchedSeg.azimuthDegrees !== undefined) {
@@ -652,10 +771,8 @@
       const span = google.maps.geometry.spherical.computeDistanceBetween(bounds.getSouthWest(), bounds.getNorthEast());
       const rayLength = Math.max(5.5, Math.min(span * 0.45, 18));
 
-      // ตำแหน่งพระอาทิตย์ (ฝั่งที่แสงส่องเข้ามา)
       const sunPosition = google.maps.geometry.spherical.computeOffset(centroid, rayLength, azimuthDeg);
 
-      // เส้นลำแสงพุ่งจาก "พระอาทิตย์" เข้าหา "กลางหลังคา"
       directionArrowLine = new google.maps.Polyline({
         path: [sunPosition, centroid],
         geodesic: true,
@@ -677,7 +794,6 @@
         zIndex: 998
       });
 
-      // ปักไอคอนพระอาทิตย์ ☀ ไว้ที่ต้นทางแสง
       sunMarker = new google.maps.Marker({
         position: sunPosition,
         map: map,
@@ -780,18 +896,16 @@
       }
     }
 
-    function applyRoofPreset() {
-      const presetVal = document.getElementById("roof-type").value;
-      if (presetVal !== "custom") document.getElementById("roof-pitch").value = presetVal;
-      recalculateAll();
-    }
-
     function recalculateAll() {
       const count = roofCoords.length;
       document.getElementById("point-count").textContent = count;
 
       const area2D = count >= 3 ? google.maps.geometry.spherical.computeArea(roofCoords) : 0;
       const pitchDeg = parseFloat(document.getElementById("roof-pitch").value) || 0;
+      
+      // อัปเดตภาพจำลองหน้าตัดมุมเอียงหลังคาทุกครั้งที่ค่าเปลี่ยน
+      updatePitchVisual(pitchDeg);
+
       const pitchRad = pitchDeg * (Math.PI / 180);
       const area3D = area2D / Math.cos(pitchRad);
       const areaUsable = area3D * 0.80;
