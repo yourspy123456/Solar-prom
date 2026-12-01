@@ -78,7 +78,7 @@
     .map-overlay-tip {
       position: absolute; bottom: 24px; left: 14px; z-index: 10;
       background: rgba(53, 40, 30, 0.92); color: #f5efe8; padding: 10px 14px;
-      border-radius: 8px; font-size: 12px; max-width: 420px; line-height: 1.5;
+      border-radius: 8px; font-size: 12px; max-width: 440px; line-height: 1.5;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3); pointer-events: none;
     }
 
@@ -203,7 +203,7 @@
       <div id="map"></div>
       <div class="map-overlay-tip" id="map-tip">
         <b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง/ทิศทางอัตโนมัติ<br>
-        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา (ลูกศรสีแดงจะชี้ทิศรับแดดให้อัตโนมัติ)
+        * กดปุ่ม <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา แล้วลากปักจุดตามมุมหลังคา (ไอคอนพระอาทิตย์ ☀ + ลูกศรจะชี้ทิศแสงแดดที่ส่องเข้าหาหลังคา)
       </div>
     </div>
 
@@ -432,7 +432,8 @@
     let roofPolygon = null;
     let roofCoords = [];
     let vertexMarkers = [];
-    let directionArrowLine = null; // ลูกศรชี้ทิศรับแดดบนแผนที่
+    let directionArrowLine = null; // เส้นลำแสงพุ่งเข้าหาหลังคา
+    let sunMarker = null;          // ไอคอนพระอาทิตย์ต้นทางแสง
     let lastSolarData = null;      // เก็บข้อมูล 3D ล่าสุดจาก Google Solar API
     let currentSunshineYear = 1750;
     let detectedAzimuthDeg = 180;
@@ -530,7 +531,7 @@
       switchPhase(2);
     }
 
-    // ================= ฟังก์ชันส่วนที่ 1 (อัปเกรดความแม่นยำทิศทาง + ลูกศร) =================
+    // ================= ฟังก์ชันส่วนที่ 1 (ตรวจจับทิศทาง + พระอาทิตย์และลำแสง) =================
     function addRoofPoint(latLng) {
       roofCoords.push(latLng);
       roofPolygon.setPaths(roofCoords);
@@ -558,7 +559,7 @@
       }
 
       document.getElementById("map-tip").innerHTML = 
-        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>ลูกศรสีแดงชี้ทิศรับแดดอัตโนมัติ (หากชี้ผิดฝั่ง กดปุ่มสลับด้าน 180° ด้านขวา)`;
+        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${latLng.lat().toFixed(6)}, ${latLng.lng().toFixed(6)})<br>ไอคอนพระอาทิตย์ ☀ และลูกศรชี้ทิศแสงแดดที่ส่องเข้าหาหลังคา (หากอยู่คนละฝั่ง กดปุ่มสลับด้าน 180° ด้านขวา)`;
 
       recalculateAll();
     }
@@ -580,7 +581,6 @@
           detectedAzimuthDeg = matchedSeg.azimuthDegrees;
           updateAzimuthUI(detectedAzimuthDeg, "3D Solar API (ตรงตามผืนหลังคา)");
           
-          // อัปเดตมุมเอียงจริงของผืนหลังคานี้ด้วย
           if (matchedSeg.pitchDegrees !== undefined) {
             document.getElementById("roof-type").value = "custom";
             document.getElementById("roof-pitch").value = Math.round(matchedSeg.pitchDegrees);
@@ -641,39 +641,61 @@
       return new google.maps.LatLng(latSum / coords.length, lngSum / coords.length);
     }
 
-    // วาดลูกศรชี้ทิศรับแดดบนแผนที่ให้เห็นด้วยตาเปล่า
+    // วาดไอคอนพระอาทิตย์ ☀ + เส้นลำแสงพุ่งเข้าหาตัวหลังคา
     function drawDirectionArrow(centroid, azimuthDeg) {
-      if (directionArrowLine) {
-        directionArrowLine.setMap(null);
-      }
+      if (directionArrowLine) directionArrowLine.setMap(null);
+      if (sunMarker) sunMarker.setMap(null);
       if (roofCoords.length < 2) return;
 
       const bounds = new google.maps.LatLngBounds();
       roofCoords.forEach(pt => bounds.extend(pt));
       const span = google.maps.geometry.spherical.computeDistanceBetween(bounds.getSouthWest(), bounds.getNorthEast());
-      const arrowLen = Math.max(3.5, Math.min(span * 0.38, 16));
+      const rayLength = Math.max(5.5, Math.min(span * 0.45, 18));
 
-      const tip = google.maps.geometry.spherical.computeOffset(centroid, arrowLen, azimuthDeg);
+      // ตำแหน่งพระอาทิตย์ (ฝั่งที่แสงส่องเข้ามา)
+      const sunPosition = google.maps.geometry.spherical.computeOffset(centroid, rayLength, azimuthDeg);
 
+      // เส้นลำแสงพุ่งจาก "พระอาทิตย์" เข้าหา "กลางหลังคา"
       directionArrowLine = new google.maps.Polyline({
-        path: [centroid, tip],
+        path: [sunPosition, centroid],
         geodesic: true,
-        strokeColor: "#FF3B30",
+        strokeColor: "#FF9800",
         strokeOpacity: 1.0,
         strokeWeight: 3.5,
         icons: [{
           icon: {
             path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
             scale: 4,
-            fillColor: "#FF3B30",
+            fillColor: "#FF9800",
             fillOpacity: 1,
             strokeWeight: 1.5,
-            strokeColor: "#FFFFFF"
+            strokeColor: "#35281E"
           },
-          offset: "100%"
+          offset: "85%"
         }],
         map: map,
         zIndex: 998
+      });
+
+      // ปักไอคอนพระอาทิตย์ ☀ ไว้ที่ต้นทางแสง
+      sunMarker = new google.maps.Marker({
+        position: sunPosition,
+        map: map,
+        clickable: false,
+        zIndex: 999,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">' +
+            '<circle cx="16" cy="16" r="8" fill="#FFB300" stroke="#35281E" stroke-width="2"/>' +
+            '<g stroke="#FFB300" stroke-width="2.5" stroke-linecap="round">' +
+            '<line x1="16" y1="2" x2="16" y2="5"/><line x1="16" y1="27" x2="16" y2="30"/>' +
+            '<line x1="2" y1="16" x2="5" y2="16"/><line x1="27" y1="16" x2="30" y2="16"/>' +
+            '<line x1="6.1" y1="6.1" x2="8.2" y2="8.2"/><line x1="23.8" y1="23.8" x2="25.9" y2="25.9"/>' +
+            '<line x1="6.1" y1="25.9" x2="8.2" y2="23.8"/><line x1="23.8" y1="8.2" x2="25.9" y2="6.1"/>' +
+            '</g></svg>'
+          ),
+          anchor: new google.maps.Point(16, 16)
+        }
       });
     }
 
@@ -717,8 +739,9 @@
       roofPolygon.setPaths(roofCoords);
       if (roofCoords.length >= 2) {
         analyzePolygonOrientation();
-      } else if (directionArrowLine) {
-        directionArrowLine.setMap(null);
+      } else {
+        if (directionArrowLine) { directionArrowLine.setMap(null); directionArrowLine = null; }
+        if (sunMarker) { sunMarker.setMap(null); sunMarker = null; }
       }
       recalculateAll();
     }
@@ -731,6 +754,10 @@
       if (directionArrowLine) {
         directionArrowLine.setMap(null);
         directionArrowLine = null;
+      }
+      if (sunMarker) {
+        sunMarker.setMap(null);
+        sunMarker = null;
       }
       recalculateAll();
     }
@@ -885,7 +912,6 @@
       totalRowsLoaded = 0;
 
       for (let i = 1; i < lines.length; i++) {
-        // แยกคอลัมน์ CSV โดยรองรับกรณีมีเครื่องหมาย " ครอบวันที่ที่มีลูกน้ำ
         const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(",");
         if (cols.length < 4) continue;
 
@@ -895,7 +921,6 @@
 
         if (isNaN(powerW)) continue;
 
-        // ดึงเลขชั่วโมง (0-23) จากรูปแบบ HH:MM โดยตรง รองรับทั้งวันที่แบบไทยและสากล
         const timeMatch = timestampStr.match(/(\d{1,2}):\d{2}/);
         let hour = timeMatch ? parseInt(timeMatch[1], 10) : (i - 1) % 24;
         if (hour < 0 || hour > 23) hour = (i - 1) % 24;
@@ -913,7 +938,6 @@
       analyzeLoadData();
     }
 
-    // โหลดข้อมูลจำลอง 7 วัน (บ้านพักอาศัยเปิดแอร์ช่วงบ่ายและกลางคืน)
     function loadDemo7DayData() {
       const sampleProfile = [
         650, 580, 520, 480, 460, 550,   // 00:00 - 05:00
