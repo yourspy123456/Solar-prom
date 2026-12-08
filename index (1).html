@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOLAR PROM - ระบบสำรวจพื้นที่หลังคาและประเมินต้นทุนโซลาร์เซลล์</title>
+  <!-- โหลด Chart.js สำหรับพล็อตกราฟการใช้ไฟ 24 ชม. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary-brown: #35281E;
+      --primary-brown-hover: #4a382a;
+      --accent-gold: #C19A6B;
+      --accent-gold-hover: #b08858;
+      --accent-gold-soft: #f9f5f0;
+      --bg-light: #faf9f7;
+      --border-color: #e6dfd5;
+      --text-dark: #2c221a;
+      --text-muted: #786a5e;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0; display: flex; flex-direction: column; height: 100vh;
+      color: var(--text-dark); background: var(--bg-light);
+    }
+
+    header {
+      background: var(--primary-brown); color: white;
+      padding: 0 24px; height: 60px; display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(53, 40, 30, 0.25); z-index: 25;
+    }
+    .logo-area { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 36px; height: 36px; background: var(--accent-gold); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--primary-brown); font-size: 20px;
+    }
+    .logo-text h1 { margin: 0; font-size: 20px; letter-spacing: 0.8px; font-weight: 800; }
+
+    .stepper { display: flex; gap: 8px; flex-wrap: wrap; }
+    .step {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600;
+      background: rgba(255,255,255,0.1); color: #cbbba8; display: flex; align-items: center; gap: 6px;
+      cursor: pointer; transition: 0.2s;
+    }
+    .step:hover { background: rgba(255,255,255,0.18); }
+    .step.active { background: var(--accent-gold); color: var(--primary-brown); }
+    .step-num {
+      width: 20px; height: 20px; border-radius: 50%; background: rgba(53, 40, 30, 0.2);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    }
+
+    /* ================= PROJECT MANAGEMENT TOOLBAR (ข้อ 1.1) ================= */
+    .project-bar {
+      background: #efe9e1;
+      border-bottom: 1px solid #dcd2c5;
+      padding: 8px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 20;
+    }
+    .project-bar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .project-bar label {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary-brown);
+      white-space: nowrap;
+    }
+    .project-bar input[type="text"],
+    .project-bar select {
+      padding: 6px 10px;
+      font-size: 13px;
+      border: 1px solid #c9bdae;
+      border-radius: 6px;
+      background: white;
+      color: var(--text-dark);
+      width: auto;
+      min-width: 190px;
+    }
+    .proj-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .proj-btn-save { background: var(--primary-brown); color: white; }
+    .proj-btn-save:hover { background: var(--primary-brown-hover); }
+    .proj-btn-new { background: var(--accent-gold); color: var(--primary-brown); }
+    .proj-btn-new:hover { background: var(--accent-gold-hover); }
+    .proj-btn-outline { background: white; color: var(--primary-brown); border: 1px solid #c9bdae; }
+    .proj-btn-outline:hover { background: #f5f1ec; }
+    .proj-btn-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .proj-btn-danger:hover { background: #fecaca; }
+
+    /* การสลับหน้าแต่ละขั้นตอน */
+    .phase-container { display: none; flex: 1; overflow: hidden; }
+    .phase-container.active { display: flex; }
+
+    /* ================= PHASE 1 STYLES ================= */
+    #map-container { flex: 1.4; position: relative; height: 100%; }
+    #map { width: 100%; height: 100%; }
+
+    #search-container {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 10; display: flex; gap: 6px; width: 420px; max-width: 72%;
+      background: white; padding: 6px; border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(53, 40, 30, 0.22);
+    }
+    #search-box {
+      flex: 1; padding: 8px 12px; font-size: 14px;
+      border: 1px solid var(--border-color); border-radius: 6px; outline: none;
+    }
+    #btn-search {
+      padding: 8px 18px; background: var(--primary-brown); color: white;
+      border: none; border-radius: 6px; font-weight: 600; cursor: pointer;
+    }
+    #btn-search:hover { background: var(--primary-brown-hover); }
+
+    /* ================= การ์ดดวงอาทิตย์ (แบบเรียบ: วันที่ + เวลา + 3 เส้น) ================= */
+    .sun-card {
+      position: absolute; right: 12px; top: 68px; z-index: 12; width: 280px;
+      background: rgba(255, 255, 255, 0.97); color: var(--text-dark);
+      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.28);
+      padding: 10px 12px; font-size: 12px;
+    }
+    .sun-card.collapsed .sun-body { display: none; }
+    .sun-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13px; }
+    .sun-head button { border: none; background: none; color: var(--text-muted); cursor: pointer; font-size: 12px; font-weight: 700; }
+    .sun-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+    .sun-row input[type=date] { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid #dfd6cb; border-radius: 6px; font-size: 12px; }
+    .sun-chip { padding: 4px 8px; border: 1px solid #dfd6cb; background: #faf7f3; border-radius: 999px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+    .sun-chip:hover { border-color: var(--accent-gold); }
+    .sun-play { width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--primary-brown); color: #fff; cursor: pointer; flex-shrink: 0; }
+    .sun-row input[type=range] { flex: 1; accent-color: #F59E0B; }
+    .sun-time { font-size: 20px; font-weight: 800; min-width: 62px; text-align: right; }
+    .sun-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 8px; }
+    .sun-facts div { line-height: 1.3; }
+    .sun-facts b { display: block; font-size: 13px; }
+    .sun-facts span { color: var(--text-muted); font-size: 11px; }
+    .sun-legend { display: flex; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--text-muted); }
+    .sun-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+
+    .field-hint { font-size: 11.5px; color: var(--text-muted); margin: -4px 0 10px; line-height: 1.45; }
+    .link-btn { background: none; border: none; padding: 4px 0 0; color: var(--primary-brown); font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; }
+
+    /* ป้ายวัดบนแผนที่: ความยาวแต่ละด้าน (ม.) และพื้นที่ (ตร.ม.) */
+    .map-label {
+      position: absolute; transform: translate(-50%, -50%);
+      color: #fff; font: 600 12px/1.2 'Segoe UI', Tahoma, sans-serif;
+      text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000;
+      white-space: nowrap; pointer-events: none; text-align: center;
+    }
+    .map-label-area { font-size: 16px; font-weight: 800; color: #ffe9b0; }
+    .map-label-area small { display: block; font-size: 11px; font-weight: 600; color: #fff; }
+
+    .map-overlay-tip {
+      position: absolute; bottom: 24px; left: 14px; z-index: 10;
+      background: rgba(53, 40, 30, 0.92); color: #f5efe8; padding: 10px 14px;
+      border-radius: 8px; font-size: 12px; max-width: 460px; line-height: 1.5;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3); pointer-events: none;
+    }
+
+    #panel {
+      flex: 1; max-width: 520px; padding: 20px; background: var(--bg-light);
+      overflow-y: auto; border-left: 1px solid var(--border-color);
+    }
+
+    /* ================= PHASE 2 STYLES ================= */
+    #phase-2 {
+      flex-direction: column; overflow-y: auto; padding: 24px;
+      align-items: center;
+    }
+    .phase2-wrapper {
+      width: 100%; max-width: 1140px; display: grid;
+      grid-template-columns: 1fr 1.35fr; gap: 20px;
+    }
+
+    /* Common UI Elements */
+    .section-title {
+      font-size: 16px; font-weight: 700; color: var(--primary-brown);
+      margin: 0 0 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card {
+      background: white; padding: 18px; border-radius: 10px;
+      border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(53, 40, 30, 0.06);
+      margin-bottom: 16px;
+    }
+
+    .btn-group { display: flex; gap: 8px; margin-bottom: 10px; }
+    button.tool-btn {
+      flex: 1; padding: 10px 12px; border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s;
+    }
+    .btn-draw { background: var(--accent-gold); color: var(--primary-brown); }
+    .btn-draw:hover { background: var(--accent-gold-hover); }
+    .btn-draw.active { background: #b91c1c; color: white; }
+    .btn-secondary { background: #ede7df; color: var(--primary-brown); flex: 0.6; }
+    .btn-secondary:hover { background: #dfd6cb; }
+
+    /* ปุ่มล็อกมุมฉาก 90° (ข้อ 1.3) */
+    .snap-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f5f1ec;
+      border: 1px solid #dfd6cb;
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .btn-snap {
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--primary-brown);
+      background: var(--primary-brown);
+      color: white;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+    }
+    .btn-snap.off {
+      background: white;
+      color: var(--text-muted);
+      border-color: #c9bdae;
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+    select, input[type="number"], input[type="text"], input[type="url"] {
+      width: 100%; padding: 9px 11px; border: 1px solid #d6cdc2;
+      border-radius: 6px; font-size: 13px; background: white; color: var(--text-dark);
+    }
+
+    /* กล่องภาพจำลองหน้าตัดความชันหลังคาแบบ Real-time */
+    .pitch-visual-box {
+      background: #f5f1ec;
+      border: 1px solid #e2d1bc;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pitch-visual-desc {
+      flex: 1;
+      font-size: 11.5px;
+      color: var(--text-dark);
+      line-height: 1.45;
+    }
+    .pitch-visual-desc strong {
+      color: var(--primary-brown);
+      font-size: 12.5px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .azimuth-auto-box {
+      background: var(--accent-gold-soft); border: 1px solid #e2d1bc; border-radius: 6px;
+      padding: 8px 10px; font-size: 12px; color: var(--primary-brown);
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .azimuth-auto-box strong { font-size: 14px; color: var(--primary-brown); }
+
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .metric-box {
+      background: #f5f1ec; padding: 12px; border-radius: 8px;
+      border-left: 4px solid var(--primary-brown);
+    }
+    .metric-box.highlight { background: var(--accent-gold-soft); border-left-color: var(--accent-gold); }
+    .metric-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .metric-value { font-size: 18px; font-weight: 800; color: var(--primary-brown); margin-top: 2px; }
+    .metric-sub { font-size: 11px; color: #6e5f52; margin-top: 2px; }
+
+    .badge-info {
+      display: inline-block; padding: 3px 8px; border-radius: 4px;
+      font-size: 11px; font-weight: 600; background: #ede7df; color: var(--primary-brown);
+    }
+
+    .next-step-btn {
+      width: 100%; padding: 14px; background: var(--primary-brown); color: white;
+      border: none; border-radius: 8px; font-size: 15px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .next-step-btn:hover { background: var(--primary-brown-hover); }
+
+    .chart-container {
+      position: relative; height: 290px; width: 100%; margin-top: 10px;
+    }
+
+    .nav-footer {
+      display: flex; gap: 12px; width: 100%; max-width: 1140px; margin-top: 8px;
+    }
+
+    @media (max-width: 900px) {
+      body { height: auto; overflow-y: auto; }
+      header { height: auto; padding: 12px 16px; flex-direction: column; align-items: flex-start; gap: 10px; }
+      .project-bar { padding: 10px 16px; }
+      .phase-container.active { flex-direction: column; overflow: visible; }
+      #map-container { height: 52vh; min-height: 380px; flex: none; }
+      #panel { max-width: 100%; border-left: none; border-top: 1px solid var(--border-color); }
+      .map-overlay-tip { display: none; }
+      .phase2-wrapper { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo-area">
+      <div class="logo-icon">☀</div>
+      <div class="logo-text">
+        <h1>SOLAR PROM</h1>
+      </div>
+    </div>
+    <div class="stepper">
+      <div class="step active" id="nav-step-1" onclick="switchPhase(1)"><span class="step-num">1</span> พื้นที่หลังคา</div>
+      <div class="step" id="nav-step-2" onclick="switchPhase(2)"><span class="step-num">2</span> ข้อมูลการใช้ไฟฟ้า</div>
+      <div class="step" id="nav-step-3" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">3</span> ออกแบบวางแผง & ROI</div>
+      <div class="step" id="nav-step-4" onclick="alert('กำลังพัฒนาในขั้นตอนถัดไปครับ')"><span class="step-num">4</span> ใบเสนอราคา (BOQ)</div>
+    </div>
+  </header>
+
+  <!-- ==================== แถบจัดการโปรเจกต์รายบ้าน (ข้อ 1.1) ==================== -->
+  <div class="project-bar">
+    <div class="project-bar-group">
+      <label for="project-name">🏠 ชื่อโปรเจกต์:</label>
+      <input type="text" id="project-name" value="บ้านตัวอย่างที่ 1" placeholder="ระบุชื่อบ้านลูกค้า / อาคาร..." />
+      <button type="button" class="proj-btn proj-btn-save" onclick="saveCurrentProject()">💾 บันทึกโปรเจกต์</button>
+      <button type="button" class="proj-btn proj-btn-new" onclick="createNewProject()">➕ สร้างใหม่</button>
+      <span id="project-save-status" style="font-size: 11px; color: var(--text-muted); font-weight: 600;"></span>
+    </div>
+
+    <div class="project-bar-group">
+      <label for="project-selector">📂 โหลดโปรเจกต์:</label>
+      <select id="project-selector" onchange="onSelectProjectDropdown()">
+        <option value="">-- เลือกโปรเจกต์ที่บันทึกไว้ --</option>
+      </select>
+      <button type="button" class="proj-btn proj-btn-danger" onclick="deleteSelectedProject()" title="ลบโปรเจกต์นี้">🗑️ ลบ</button>
+      <button type="button" class="proj-btn proj-btn-outline" onclick="exportProjectJSON()" title="ส่งออกเป็นไฟล์ JSON">📥 Export</button>
+      <button type="button" class="proj-btn proj-btn-outline" onclick="document.getElementById('import-json-input').click()" title="นำเข้าไฟล์ JSON">📤 Import</button>
+      <input type="file" id="import-json-input" accept=".json" style="display:none;" onchange="importProjectJSON(event)" />
+    </div>
+  </div>
+
+  <!-- ==================== ขั้นตอนที่ 1: พื้นที่หลังคา ==================== -->
+  <div class="phase-container active" id="phase-1">
+    <div id="map-container">
+      <div id="search-container">
+        <input id="search-box" type="text" placeholder="ค้นหาที่อยู่, ชื่อโครงการ หรือพิกัด Lat, Lng..." />
+        <button id="btn-search" type="button" onclick="executeSearch()">ค้นหา</button>
+      </div>
+
+      <!-- การ์ดดวงอาทิตย์: เลือกวัน + เลื่อนเวลา แล้วดูทิศแสง/เงาบนหลังคา -->
+      <div class="sun-card" id="sun-card">
+        <div class="sun-head">
+          <span>☀️ แสงแดดบนหลังคา</span>
+          <button type="button" id="btn-toggle-sunpath" onclick="toggleSunPath()">ซ่อน</button>
+        </div>
+        <div class="sun-body">
+          <div class="sun-row">
+            <input type="date" id="sun-date" onchange="onSunDateChange()">
+            <button type="button" class="sun-chip" onclick="setSunDate('today')">วันนี้</button>
+            <button type="button" class="sun-chip" onclick="setSunDate('summer')" title="21 มิ.ย. วันที่กลางวันยาวที่สุด">มิ.ย.</button>
+            <button type="button" class="sun-chip" onclick="setSunDate('winter')" title="21 ธ.ค. วันที่แดดอ้อมใต้มากที่สุด">ธ.ค.</button>
+          </div>
+          <div class="sun-row">
+            <button type="button" class="sun-play" id="sun-play" onclick="toggleSunPlay()" title="เล่นการเคลื่อนที่ของดวงอาทิตย์">▶</button>
+            <input type="range" id="sun-time" min="300" max="1170" step="5" oninput="onSunTimeChange()">
+            <div class="sun-time" id="sun-time-label">12:00</div>
+          </div>
+          <div class="sun-facts">
+            <div><span>ขึ้น / ตก</span><b id="sun-rise-set">–</b></div>
+            <div><span>กลางวันยาว</span><b id="sun-daylen">–</b></div>
+            <div><span>แดดมาจากทิศ</span><b id="sun-az">–</b></div>
+            <div><span>มุมเงย (สูงจากพื้น)</span><b id="sun-alt">–</b></div>
+            <div style="grid-column: span 2;"><span>เงาของวัตถุสูง 3 ม. (เช่น ต้นไม้/ตึกข้างบ้าน)</span><b id="sun-shadow">–</b></div>
+          </div>
+          <div class="sun-legend">
+            <span><i style="background:#FBBF24"></i>ขึ้น</span>
+            <span><i style="background:#F97316; height:4px"></i>ตอนนี้</span>
+            <span><i style="background:#DC2626"></i>ตก</span>
+            <span><i style="background:#1f2937"></i>เงา</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="map"></div>
+      <div class="map-overlay-tip" id="map-tip">
+        <b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาเพื่อย้ายหมุดสีแดง แล้วเลื่อนเวลาในการ์ด ☀️ มุมขวาบนเพื่อดูแสงและเงา<br>
+        * กด <b>"เริ่มวาดกรอบหลังคา"</b> ด้านขวา ระบบจะช่วย<b>ล็อกมุมฉาก 90°</b> อัตโนมัติเวลาลากเส้นหลังคา
+      </div>
+    </div>
+
+    <div id="panel">
+      <div class="card">
+        <div class="section-title">1. วาดกรอบพื้นที่หลังคา (Roof Polygon)</div>
+        <div class="btn-group">
+          <button id="btn-toggle-draw" type="button" class="tool-btn btn-draw" onclick="toggleDrawMode()">เริ่มวาดกรอบหลังคา</button>
+          <button type="button" class="tool-btn btn-secondary" onclick="undoLastPoint()">ลบจุดล่าสุด</button>
+          <button type="button" class="tool-btn btn-secondary" onclick="clearPolygon()">ล้างทั้งหมด</button>
+        </div>
+
+        <!-- แถบควบคุมระบบล็อกมุมฉาก 90° (ข้อ 1.3) -->
+        <div class="snap-toolbar">
+          <span style="color: var(--primary-brown); font-weight: 600;">
+            มุมฉากอัตโนมัติ (Ortho-Snap):
+          </span>
+          <button type="button" id="btn-ortho-snap" class="btn-snap" onclick="toggleOrthoSnap()">
+            📐 ล็อกมุมฉาก 90°: เปิด
+          </button>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="roof-material">วัสดุหลังคา</label>
+            <select id="roof-material" onchange="onMaterialChange()">
+              <option value="metalsheet">เมทัลชีท</option>
+              <option value="fibercement">กระเบื้องลอนคู่ (ไฟเบอร์ซีเมนต์)</option>
+              <option value="concretetile">กระเบื้องคอนกรีต (เช่น ซีแพค)</option>
+              <option value="flat">ดาดฟ้าคอนกรีต (หลังคาแบน)</option>
+            </select>
+          </div>
+          <div class="form-group" id="pitch-group">
+            <label for="roof-pitch">ความชันหลังคา (องศา)</label>
+            <input type="number" id="roof-pitch" value="7" min="0" max="60" oninput="onPitchInput()">
+          </div>
+          <div class="form-group" id="rack-group" style="display:none;">
+            <label for="rack-tilt">มุมขาตั้งแผง (องศา)</label>
+            <input type="number" id="rack-tilt" value="10" min="0" max="30" oninput="recalculateAll()">
+          </div>
+        </div>
+        <div class="field-hint" id="pitch-hint"></div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>ทิศที่หลังคาลาดลง</label>
+            <div class="azimuth-auto-box" id="azimuth-display">
+              <strong id="azimuth-text">รอวาดบนแผนที่...</strong>
+              <span id="azimuth-sub"></span>
+            </div>
+            <button type="button" class="link-btn" id="btn-flip" onclick="flipAzimuth180()">↻ กลับทิศ 180°</button>
+          </div>
+          <div class="form-group">
+            <label for="roof-shading">เงาบังหลังคา (ต้นไม้ / ตึกข้างเคียง)</label>
+            <select id="roof-shading" onchange="recalculateAll()">
+              <option value="1">ไม่มีเงาบัง</option>
+              <option value="0.95">บังบางช่วง เช้าหรือเย็น</option>
+              <option value="0.85">บังนาน หลายชั่วโมงต่อวัน</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">2. ปริมาณแสงแดด</div>
+        <div id="solar-api-status" style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+          คลิกบนหลังคาหรือลากหมุดสีแดงเพื่อดึงข้อมูลแสงของหลังคานั้น
+        </div>
+        <div class="metric-grid">
+          <div class="metric-box">
+            <div class="metric-label">แสงอาทิตย์ (Peak Sun Hours)</div>
+            <div class="metric-value" id="peak-sun-hours">4.79 ชม./วัน</div>
+            <div class="metric-sub"><span id="sunshine-year">1,750 ชม.</span>/ปี · <span id="sunshine-source">ค่ามาตรฐานประเทศไทย</span></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">ผลิตไฟได้ต่อแผง 1 kWp</div>
+            <div class="metric-value"><span id="yield-kwp">0.00</span> kWh/วัน</div>
+            <div class="metric-sub" id="yield-sub">PSH × ตัวคูณแสง × PR 0.80</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">3. พื้นที่และขนาดระบบสูงสุด</div>
+        <div class="metric-grid">
+          <div class="metric-box">
+            <div class="metric-label">พื้นที่มองจากด้านบน</div>
+            <div class="metric-value"><span id="area-2d">0.00</span> ตร.ม.</div>
+            <div class="metric-sub">จุดมุมที่วาด: <span id="point-count">0</span> จุด</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">พื้นที่หลังคาจริง (ตามความชัน)</div>
+            <div class="metric-value"><span id="area-3d">0.00</span> ตร.ม.</div>
+            <div class="metric-sub" id="area-3d-sub">= พื้นที่ด้านบน ÷ cos(ความชัน)</div>
+          </div>
+          <div class="metric-box highlight">
+            <div class="metric-label">พื้นที่วางแผงได้จริง</div>
+            <div class="metric-value"><span id="area-usable">0.00</span> ตร.ม.</div>
+            <div class="metric-sub" id="area-usable-sub">หักระยะร่นขอบ 0.3 ม.</div>
+          </div>
+          <div class="metric-box highlight">
+            <div class="metric-label">ติดแผง 550W ได้สูงสุด</div>
+            <div class="metric-value"><span id="max-panels">0</span> แผง</div>
+            <div class="metric-sub"><span id="max-kwp">0.00</span> kWp · ผลิตได้ ~<span id="max-kwh-day">0</span> kWh/วัน</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="next-step-btn" onclick="saveCurrentProject(true); goToPhase2();">
+        บันทึกโปรเจกต์ & ไปขั้นตอนที่ 2 (ข้อมูลการใช้ไฟฟ้า) ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ขั้นตอนที่ 2: ข้อมูลการใช้ไฟฟ้า ==================== -->
+  <div class="phase-container" id="phase-2">
+    <div class="phase2-wrapper">
+      
+      <!-- ฝั่งซ้าย: เชื่อมต่อ Google Sheets และพารามิเตอร์ค่าไฟ -->
+      <div>
+        <div class="card">
+          <div class="section-title">
+            <span>1. เชื่อมต่อข้อมูลมิเตอร์ PZEM (7 วัน)</span>
+            <span class="badge-info">Google Sheets CSV</span>
+          </div>
+          
+          <div class="form-group">
+            <label for="gsheet-url">วางลิงก์ Google Sheets (Publish to web แบบ .csv)</label>
+            <input type="url" id="gsheet-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" />
+          </div>
+
+          <div class="btn-group">
+            <button type="button" class="tool-btn btn-draw" onclick="fetchGoogleSheetCSV()">ดึงข้อมูลจาก Google Sheets</button>
+            <button type="button" class="tool-btn btn-secondary" onclick="loadDemo7DayData()">โหลดข้อมูลจำลอง 7 วัน</button>
+          </div>
+
+          <div id="sheet-status" style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">
+            * รองรับตารางที่มีคอลัมน์: Timestamp, Voltage, Current, Power, Energy, PF
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">2. ตั้งค่าอัตราค่าไฟฟ้าและประเภทการเชื่อมต่อ</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="elec-rate">อัตราค่าไฟฟ้าเฉลี่ย (บาท/หน่วย)</label>
+              <input type="number" id="elec-rate" value="4.18" step="0.01" oninput="analyzeLoadData()">
+            </div>
+            <div class="form-group">
+              <label for="grid-phase">ระบบไฟฟ้าของบ้านลูกค้า</label>
+              <select id="grid-phase" onchange="analyzeLoadData()">
+                <option value="1">1 เฟส (220V)</option>
+                <option value="3">3 เฟส (380V)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="system-goal">เป้าหมายการออกแบบระบบโซลาร์</label>
+            <select id="system-goal" onchange="analyzeLoadData()">
+              <option value="daytime" selected>เน้นลดค่าไฟช่วงกลางวัน (On-Grid ไม่ย้อนมิเตอร์)</option>
+              <option value="full">ชดเชยหน่วยไฟรวมทั้งวัน (On-Grid เต็มพื้นที่หลังคา)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">3. สรุปพฤติกรรมการใช้ไฟ (7-Day Load Summary)</div>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <div class="metric-label">การใช้ไฟรวมเฉลี่ย / วัน</div>
+              <div class="metric-value"><span id="daily-kwh">0.0</span> kWh</div>
+              <div class="metric-sub">ค่าไฟประมาณ <span id="monthly-bill">0</span> บ./เดือน</div>
+            </div>
+            <div class="metric-box highlight">
+              <div class="metric-label">โหลดช่วงกลางวัน (09:00–17:00)</div>
+              <div class="metric-value"><span id="daytime-kwh">0.0</span> kWh/วัน</div>
+              <div class="metric-sub">เฉลี่ย <span id="daytime-avg-w">0</span> W (สัดส่วน <span id="daytime-pct">0</span>%)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">กำลังไฟฟ้าสูงสุด (Peak Load)</div>
+              <div class="metric-value"><span id="peak-load-w">0</span> W</div>
+              <div class="metric-sub">กระแสสูงสุด ~<span id="peak-current-a">0.0</span> A</div>
+            </div>
+            <div class="metric-box highlight">
+              <div class="metric-label">ขนาดโซลาร์ที่แนะนำเบื้องต้น</div>
+              <div class="metric-value"><span id="rec-kwp">0.00</span> kWp</div>
+              <div class="metric-sub" id="roof-fit-note">รอข้อมูลการใช้ไฟ...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ฝั่งขวา: กราฟ Load Profile 24 ชั่วโมง -->
+      <div>
+        <div class="card" style="height: calc(100% - 16px); display: flex; flex-direction: column;">
+          <div class="section-title">
+            <span>กราฟพฤติกรรมการใช้ไฟฟ้าเฉลี่ย 24 ชั่วโมง (Load Profile)</span>
+            <span class="badge-info" id="record-count-badge">0 รายการ</span>
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 8px 0;">
+            แถบสีทองแสดงช่วงเวลาที่แผงโซลาร์เซลล์ผลิตไฟฟ้าได้เต็มประสิทธิภาพ (09:00 – 17:00 น.)
+          </p>
+          
+          <div class="chart-container">
+            <canvas id="loadChart"></canvas>
+          </div>
+
+          <div style="margin-top: 16px; padding: 12px; background: var(--accent-gold-soft); border-radius: 8px; border: 1px solid #e2d1bc; font-size: 12px; line-height: 1.6;">
+            <strong style="color: var(--primary-brown);">💡 บทวิเคราะห์ทางวิศวกรรมเบื้องต้น:</strong>
+            <div id="engineering-advice" style="margin-top: 4px; color: var(--text-dark);">
+              กรุณาดึงข้อมูลจาก Google Sheets หรือกดปุ่ม <b>"โหลดข้อมูลจำลอง 7 วัน"</b> เพื่อดูกราฟการใช้ไฟและคำแนะนำขนาดระบบครับ
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="nav-footer">
+      <button type="button" class="tool-btn btn-secondary" style="flex: 0.4; padding: 14px;" onclick="switchPhase(1)">
+        ⬅ กลับไปแก้ไขพื้นที่หลังคา
+      </button>
+      <button type="button" class="next-step-btn" style="flex: 1;" onclick="saveCurrentProject(true); alert('บันทึกข้อมูลโปรเจกต์เรียบร้อย! พร้อมส่งต่อค่า ' + document.getElementById('rec-kwp').textContent + ' kWp ไปหน้าออกแบบวางแผง & คำนวณ ROI ในขั้นตอนที่ 3 ครับ');">
+        บันทึกโปรเจกต์ & ไปขั้นตอนที่ 3 (ออกแบบวางแผง & ROI) ➔
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // วาง API Key ตัวใหม่ (API key 2) ของชัยภัทรตรงนี้ครับ
+    const API_KEY = "AIzaSyD-XZbUCX6tNpc2c0qE-VpAyJxeG7gU7jg";
+    const PERFORMANCE_RATIO = 0.8; // ปรับได้ (งานในไทยรายงาน 0.70-0.80)
+    const STORAGE_KEY = "solarprom_projects_v1";
+    // ---- ค่าคงที่ขั้นที่ 1 (อธิบายที่มาใน README) ----
+    const PANEL_WATT = 550;            // แผงอ้างอิง 550 W
+    const PANEL_AREA = 2.278 * 1.134;  // ขนาดแผง 550 W ทั่วไป 2.278 × 1.134 ม. = 2.583 ตร.ม.
+    const SETBACK_M = 0.3;             // ระยะร่นจากขอบหลังคา (เดินซ่อมบำรุง/ลม/น้ำฝน)
+    const PACKING = 0.90;              // แผงเป็นสี่เหลี่ยม วางเต็มรูปหลังคาไม่ได้ 100% (ช่องว่างระหว่างแผง/มุม)
+    const MATERIALS = {
+      metalsheet:   { pitch: 7,  range: "ทั่วไป 5–15°",  mount: "L-Feet / Klip-Lok" },
+      fibercement:  { pitch: 20, range: "ทั่วไป 15–25°", mount: "Hanger Bolt" },
+      concretetile: { pitch: 30, range: "ทั่วไป 20–35°", mount: "Tile Hook" },
+      flat:         { pitch: 0,  range: "หลังคาแบน แผงวางบนขาตั้ง", mount: "ขาตั้ง Ballast" }
+    };
+    let pitchFromApi = false;          // true = ความชันมาจาก Solar API
+    let lightFactor = 1.0;             // ตัวคูณทิศ/ความชัน × เงาบัง
+    const BASELINE_SUN_HOURS = 1750; // ค่าแสงเฉลี่ยไทยบนพื้น "แนวราบ" (≈4.79 PSH)
+    let sunshineIsRoofSpecific = false; // true = ค่าแสงมาจากผืนหลังคาจริงใน Solar API (รวมผลทิศ/ความชัน/เงาแล้ว)
+
+    // ===================== SOLAR GEOMETRY (ไม่ต้องใช้ API) =====================
+    // อ้างอิงสมการ NOAA Solar Calculator (ความแม่นยำราว ±0.5° ใช้กับงานวิศวกรรมได้)
+    // azimuth วัดจากทิศเหนือตามเข็มนาฬิกา (N=0, E=90, S=180, W=270) ให้ตรงกับ Google Maps / Solar API
+
+    const DEG = Math.PI / 180;
+
+    // คืนค่า { altitude, azimuth } เป็นองศา ณ เวลา date (Date object) ที่ lat, lng
+    function sunPosition(date, lat, lng) {
+      const jd = date.getTime() / 86400000 + 2440587.5;
+      const t = (jd - 2451545.0) / 36525;
+
+      const L0 = (280.46646 + t * (36000.76983 + 0.0003032 * t)) % 360;
+      const M = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+      const e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+      const C = Math.sin(M * DEG) * (1.914602 - t * (0.004817 + 0.000014 * t))
+              + Math.sin(2 * M * DEG) * (0.019993 - 0.000101 * t)
+              + Math.sin(3 * M * DEG) * 0.000289;
+      const omega = 125.04 - 1934.136 * t;
+      const lambda = L0 + C - 0.00569 - 0.00478 * Math.sin(omega * DEG);
+      const eps0 = 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60;
+      const eps = eps0 + 0.00256 * Math.cos(omega * DEG);
+      const decl = Math.asin(Math.sin(eps * DEG) * Math.sin(lambda * DEG));   // radians
+
+      const y = Math.tan(eps * DEG / 2) ** 2;
+      const eqTime = 4 / DEG * (y * Math.sin(2 * L0 * DEG) - 2 * e * Math.sin(M * DEG)
+              + 4 * e * y * Math.sin(M * DEG) * Math.cos(2 * L0 * DEG)
+              - 0.5 * y * y * Math.sin(4 * L0 * DEG) - 1.25 * e * e * Math.sin(2 * M * DEG)); // minutes
+
+      const utcMin = date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60;
+      const trueSolarMin = ((utcMin + eqTime + 4 * lng) % 1440 + 1440) % 1440;
+      const hourAngle = (trueSolarMin / 4 - 180) * DEG;
+
+      const latR = lat * DEG;
+      const cosZen = Math.sin(latR) * Math.sin(decl) + Math.cos(latR) * Math.cos(decl) * Math.cos(hourAngle);
+      const zen = Math.acos(Math.max(-1, Math.min(1, cosZen)));
+      const az = Math.atan2(
+        Math.sin(hourAngle),
+        Math.cos(hourAngle) * Math.sin(latR) - Math.tan(decl) * Math.cos(latR)
+      ) / DEG + 180;
+
+      return { altitude: 90 - zen / DEG, azimuth: (az + 360) % 360 };
+    }
+
+    // สร้างวันที่เวลาท้องถิ่นไทย (UTC+7) ไม่ขึ้นกับ timezone ของเครื่องผู้ใช้
+    function thaiTime(year, month, day, hour, minute = 0) {
+      return new Date(Date.UTC(year, month - 1, day, hour - 7, minute));
+    }
+
+    // ===================== TRANSPOSITION FACTOR =====================
+    // เทียบพลังงานแสงที่ตกบนแผงเอียง (tilt, azimuth) กับแสงบนพื้นราบตลอดปี
+    // แบบจำลองท้องฟ้าแบบ isotropic (Liu-Jordan) + clear-sky อย่างง่าย
+    // diffuseFraction: สัดส่วนแสงกระจายต่อแสงทั้งหมด (ไทยชื้น/มีเมฆ ~0.40-0.50)
+    // คืนค่า > 1 แปลว่ารับแสงได้มากกว่าวางราบ, < 1 แปลว่าน้อยกว่า
+    function transpositionFactor(lat, lng, tiltDeg, panelAzDeg, diffuseFraction = 0.45, albedo = 0.2) {
+      const b = tiltDeg * DEG, g = panelAzDeg * DEG;
+      let sumH = 0, sumT = 0;
+      const year = 2025;
+      for (let doy = 0; doy < 365; doy += 3) {                 // ทุก 3 วัน
+        for (let min = 5 * 60; min <= 19 * 60; min += 20) {     // ทุก 20 นาที 05:00-19:00
+          const d = new Date(Date.UTC(year, 0, 1 + doy, 0, min - 7 * 60));
+          const s = sunPosition(d, lat, lng);
+          if (s.altitude <= 1) continue;
+          const zen = (90 - s.altitude) * DEG, saz = s.azimuth * DEG;
+          const cosZ = Math.cos(zen);
+          // GHI แบบ clear-sky อย่างง่าย (Haurwitz) ใช้เป็น "น้ำหนัก" ของแต่ละช่วงเวลา
+          const ghi = 1098 * cosZ * Math.exp(-0.057 / cosZ);
+          const dhi = ghi * diffuseFraction;
+          const dni = (ghi - dhi) / cosZ;
+          const cosInc = Math.cos(zen) * Math.cos(b) + Math.sin(zen) * Math.sin(b) * Math.cos(saz - g);
+          const poa = dni * Math.max(0, cosInc)
+                    + dhi * (1 + Math.cos(b)) / 2
+                    + ghi * albedo * (1 - Math.cos(b)) / 2;
+          sumH += ghi; sumT += poa;
+        }
+      }
+      return sumT / sumH;
+    }
+
+
+    // ตัวแปรจัดการโปรเจกต์ (ข้อ 1.1)
+    let activeProjectId = "proj_" + Date.now();
+
+    // ตัวแปรส่วนที่ 1 (หลังคา)
+    let map, geocoder, targetPin;
+    let isDrawing = false;
+    let orthoSnapEnabled = true; // ข้อ 1.3: ล็อกมุมฉาก 90 องศา
+    let sunPathVisible = false;  // การ์ดดวงอาทิตย์ย่อไว้ก่อน (ไม่ได้ใช้ในการคำนวณ)   // ข้อ 1.2: แสดงแนวโคจรดวงอาทิตย์
+    let roofPolygon = null;
+    let roofCoords = [];
+    let vertexMarkers = [];
+    let previewGuideLine = null; // เส้นไกด์เล็งมุมฉากขณะขยับเมาส์
+    let directionArrowLine = null;
+    let sunMarker = null;
+    let sunPathOverlays = [];    // เก็บเส้นโค้งและหมุดดวงอาทิตย์ 07:00-17:00
+    let lastSolarData = null;
+    let currentSunshineYear = 1750;
+    let sunshineSourceText = "ค่ามาตรฐานประเทศไทย";
+    let detectedAzimuthDeg = 180;
+    let azimuthSourceText = "ค่าเริ่มต้นทิศใต้";
+    let orientationFactor = 1.00;
+    let savedMaxPanels = 0;
+    let savedMaxKwp = 0;
+
+    // ตัวแปรส่วนที่ 2 (การใช้ไฟ 7 วัน)
+    let hourlyAvgWatts = new Array(24).fill(0);
+    let peakWatts = 0;
+    let totalRowsLoaded = 0;
+    let loadChartInstance = null;
+
+    // ================= ป้ายวัดบนแผนที่ (ความยาวด้าน ม. + พื้นที่ ตร.ม.) =================
+    let MapLabel = null;
+    let edgeLabels = [];
+    let areaLabel = null;
+
+    function defineMapLabel() {
+      MapLabel = class extends google.maps.OverlayView {
+        constructor(position, html, extraClass) {
+          super();
+          this.pos = position;
+          this.html = html;
+          this.extraClass = extraClass || "";
+          this.div = null;
+          this.setMap(map);
+        }
+        onAdd() {
+          this.div = document.createElement("div");
+          this.div.className = "map-label " + this.extraClass;
+          this.div.innerHTML = this.html;
+          this.getPanes().floatPane.appendChild(this.div);
+        }
+        draw() {
+          if (!this.div) return;
+          const p = this.getProjection().fromLatLngToDivPixel(this.pos);
+          if (p) {
+            this.div.style.left = p.x + "px";
+            this.div.style.top = p.y + "px";
+          }
+        }
+        onRemove() {
+          if (this.div) { this.div.remove(); this.div = null; }
+        }
+        update(position, html) {
+          this.pos = position;
+          this.html = html;
+          if (this.div) { this.div.innerHTML = html; this.draw(); }
+        }
+      };
+    }
+
+    function updateMeasureLabels(area2D) {
+      if (!MapLabel || !map) return;
+      const n = roofCoords.length;
+      const sph = google.maps.geometry.spherical;
+
+      // ความยาวแต่ละด้าน (ปิดรูปเมื่อมี 3 จุดขึ้นไป)
+      const edgeCount = n >= 3 ? n : (n === 2 ? 1 : 0);
+      let perimeter = 0;
+      for (let i = 0; i < edgeCount; i++) {
+        const a = roofCoords[i], b = roofCoords[(i + 1) % n];
+        const d = sph.computeDistanceBetween(a, b);
+        perimeter += d;
+        const mid = sph.interpolate(a, b, 0.5);
+        const text = d.toFixed(2) + " ม.";
+        if (edgeLabels[i]) edgeLabels[i].update(mid, text);
+        else edgeLabels[i] = new MapLabel(mid, text, "");
+      }
+      while (edgeLabels.length > edgeCount) edgeLabels.pop().setMap(null);
+
+      // พื้นที่ (ตร.ม.) กลางรูป พร้อมเส้นรอบรูป
+      if (n >= 3) {
+        const c = getPolygonCentroid(roofCoords);
+        const html = area2D.toFixed(2) + " ตร.ม.<small>เส้นรอบรูป " + perimeter.toFixed(2) + " ม.</small>";
+        if (areaLabel) areaLabel.update(c, html);
+        else areaLabel = new MapLabel(c, html, "map-label-area");
+      } else if (areaLabel) {
+        areaLabel.setMap(null);
+        areaLabel = null;
+      }
+    }
+
+    function initMap() {
+      defineMapLabel();
+      const defaultPos = { lat: 16.743503, lng: 100.196935 }; // คณะวิศวกรรมศาสตร์ ม.นเรศวร
+
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: defaultPos,
+        zoom: 19,
+        maxZoom: 22,
+        mapTypeId: "satellite",
+        tilt: 0,
+        clickableIcons: false,
+        disableDoubleClickZoom: true
+      });
+
+      geocoder = new google.maps.Geocoder();
+
+      targetPin = new google.maps.Marker({
+        position: defaultPos,
+        map: map,
+        draggable: true,
+        title: "ลากหมุดนี้ไปวางบนหลังคาบ้านที่ต้องการสำรวจ"
+      });
+
+      targetPin.addListener("dragend", () => {
+        const pos = targetPin.getPosition();
+        getSolarData(pos.lat(), pos.lng());
+        drawSunPath(pos);
+      });
+
+      document.getElementById("search-box").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          executeSearch();
+        }
+      });
+
+      roofPolygon = new google.maps.Polygon({
+        paths: [],
+        strokeColor: "#C19A6B",
+        strokeOpacity: 1.0,
+        strokeWeight: 3,
+        fillColor: "#C19A6B",
+        fillOpacity: 0.42,
+        clickable: false,
+        zIndex: 5
+      });
+      roofPolygon.setMap(map);
+
+      // เส้นไกด์เล็งมุมฉาก 90° แบบ Real-time (ข้อ 1.3)
+      previewGuideLine = new google.maps.Polyline({
+        path: [],
+        geodesic: false,
+        strokeColor: "#FFD54F",
+        strokeOpacity: 0.95,
+        strokeWeight: 2,
+        icons: [{
+          icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 },
+          offset: '0',
+          repeat: '12px'
+        }],
+        clickable: false,
+        map: map,
+        zIndex: 1000
+      });
+
+      map.addListener("mousemove", (e) => {
+        if (!isDrawing || roofCoords.length === 0 || !e || !e.latLng) {
+          previewGuideLine.setPath([]);
+          return;
+        }
+        const snappedPreview = getSnappedLatLng(e.latLng);
+        const lastPt = roofCoords[roofCoords.length - 1];
+        if (roofCoords.length >= 3) {
+          previewGuideLine.setPath([lastPt, snappedPreview, roofCoords[0]]);
+        } else {
+          previewGuideLine.setPath([lastPt, snappedPreview]);
+        }
+      });
+
+      map.addListener("click", (e) => {
+        if (!e || !e.latLng) return;
+        if (isDrawing) {
+          const finalPt = getSnappedLatLng(e.latLng);
+          addRoofPoint(finalPt);
+          previewGuideLine.setPath([]);
+        } else {
+          targetPin.setPosition(e.latLng);
+          getSolarData(e.latLng.lat(), e.latLng.lng());
+          drawSunPath(e.latLng);
+        }
+      });
+
+      initSunCard();
+      drawSunPath(new google.maps.LatLng(defaultPos.lat, defaultPos.lng));
+      initEmptyChart();
+      refreshProjectDropdown();
+      try {
+        var last = localStorage.getItem("solarprom_last");
+        if (last && getAllSavedProjects()[last]) { refreshProjectDropdown(last); loadProjectById(last); }
+      } catch (e) {}
+    }
+
+    // ================= 1.2 แนวโคจรดวงอาทิตย์ (SUN PATH OVERLAY) =================
+    let sunCenter = null;       // จุดที่ใช้คำนวณ (กลางหลังคา หรือหมุดแดง)
+    let sunDayCache = null;     // { key, rise, set } เวลาขึ้น/ตก (นาทีเวลาไทย)
+    let sunPlayTimer = null;
+
+    function thaiNowParts() {
+      const t = new Date(Date.now() + 7 * 3600000);
+      return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), min: t.getUTCHours() * 60 + t.getUTCMinutes() };
+    }
+    const pad2 = n => String(n).padStart(2, "0");
+    const fmtMin = m => `${pad2(Math.floor(m / 60))}:${pad2(Math.round(m % 60))}`;
+
+    function compassName(az) {
+      const names = ["เหนือ", "ตะวันออกเฉียงเหนือ", "ตะวันออก", "ตะวันออกเฉียงใต้", "ใต้", "ตะวันตกเฉียงใต้", "ตะวันตก", "ตะวันตกเฉียงเหนือ"];
+      return names[Math.round(az / 45) % 8];
+    }
+
+    function getSunDate() {
+      const v = document.getElementById("sun-date").value.split("-").map(Number);
+      return { y: v[0], m: v[1], d: v[2] };
+    }
+
+    function initSunCard() {
+      const n = thaiNowParts();
+      document.getElementById("sun-date").value = `${n.y}-${pad2(n.m)}-${pad2(n.d)}`;
+      document.getElementById("sun-time").value = (n.min > 6 * 60 && n.min < 18 * 60) ? n.min : 720;
+      // เริ่มแบบย่อไว้ (เป็นตัวช่วยดูภาพ ไม่ได้ใช้ในการคำนวณ)
+      document.getElementById("sun-card").classList.toggle("collapsed", !sunPathVisible);
+      document.getElementById("btn-toggle-sunpath").textContent = sunPathVisible ? "ซ่อน" : "แสดง";
+    }
+
+    function setSunDate(kind) {
+      const n = thaiNowParts();
+      const d = kind === "summer" ? [n.y, 6, 21] : kind === "winter" ? [n.y, 12, 21] : [n.y, n.m, n.d];
+      document.getElementById("sun-date").value = `${d[0]}-${pad2(d[1])}-${pad2(d[2])}`;
+      if (kind === "today") document.getElementById("sun-time").value = Math.min(1170, Math.max(300, n.min));
+      onSunDateChange();
+    }
+
+    function onSunDateChange() { sunDayCache = null; renderSun(); }
+    function onSunTimeChange() { renderSun(); }
+
+    // หาเวลาขึ้น/ตก: มุมเงยข้ามค่า -0.833° (รวมผลหักเหของบรรยากาศ)
+    function getSunriseSunset(lat, lng, D) {
+      const key = `${D.y}-${D.m}-${D.d}|${lat.toFixed(3)},${lng.toFixed(3)}`;
+      if (sunDayCache && sunDayCache.key === key) return sunDayCache;
+      let rise = null, set = null, prev = null;
+      for (let min = 240; min <= 1260; min += 1) {
+        const alt = sunPosition(thaiTime(D.y, D.m, D.d, 0, min), lat, lng).altitude;
+        if (prev !== null) {
+          if (prev < -0.833 && alt >= -0.833) rise = min;
+          if (prev >= -0.833 && alt < -0.833) set = min;
+        }
+        prev = alt;
+      }
+      sunDayCache = { key, rise, set };
+      return sunDayCache;
+    }
+
+    function toggleSunPlay() {
+      const btn = document.getElementById("sun-play");
+      if (sunPlayTimer) { clearInterval(sunPlayTimer); sunPlayTimer = null; btn.textContent = "▶"; return; }
+      btn.textContent = "❚❚";
+      sunPlayTimer = setInterval(() => {
+        const slider = document.getElementById("sun-time");
+        const c = sunCenter ? getSunriseSunset(sunCenter.lat(), sunCenter.lng(), getSunDate()) : { rise: 360, set: 1080 };
+        let v = Number(slider.value) + 10;
+        if (v > (c.set || 1080)) v = Math.max(300, Math.floor((c.rise || 360) / 5) * 5);
+        slider.value = v;
+        renderSun();
+      }, 150);
+    }
+
+    function toggleSunPath() {
+      sunPathVisible = !sunPathVisible;
+      document.getElementById("sun-card").classList.toggle("collapsed", !sunPathVisible);
+      document.getElementById("btn-toggle-sunpath").textContent = sunPathVisible ? "ซ่อน" : "แสดง";
+      if (!sunPathVisible && sunPlayTimer) toggleSunPlay();
+      renderSun();
+    }
+
+    function clearSunPath() {
+      sunPathOverlays.forEach(item => item.setMap(null));
+      sunPathOverlays = [];
+    }
+
+    // เรียกเมื่อย้ายหมุด/วาดหลังคา: แค่จำจุดศูนย์กลางแล้ววาดใหม่
+    function drawSunPath(centerLatLng) {
+      if (centerLatLng) { sunCenter = centerLatLng; sunDayCache = null; }
+      renderSun();
+    }
+
+    function renderSun() {
+      clearSunPath();
+      const slider = document.getElementById("sun-time");
+      const minute = Number(slider.value);
+      document.getElementById("sun-time-label").textContent = fmtMin(minute);
+      if (!sunCenter || !map) return;
+
+      const lat = sunCenter.lat(), lng = sunCenter.lng();
+      const D = getSunDate();
+      const day = getSunriseSunset(lat, lng, D);
+      const now = sunPosition(thaiTime(D.y, D.m, D.d, 0, minute), lat, lng);
+
+      // ---- ข้อความในการ์ด ----
+      document.getElementById("sun-rise-set").textContent =
+        (day.rise && day.set) ? `${fmtMin(day.rise)} / ${fmtMin(day.set)} น.` : "–";
+      document.getElementById("sun-daylen").textContent =
+        (day.rise && day.set) ? `${Math.floor((day.set - day.rise) / 60)} ชม. ${(day.set - day.rise) % 60} นาที` : "–";
+      if (now.altitude > 0) {
+        const shadowLen = 3 / Math.tan(now.altitude * DEG);
+        const shadowAz = (now.azimuth + 180) % 360;
+        document.getElementById("sun-az").textContent = `${compassName(now.azimuth)} (${now.azimuth.toFixed(0)}°)`;
+        document.getElementById("sun-alt").textContent = `${now.altitude.toFixed(0)}°`;
+        document.getElementById("sun-shadow").textContent =
+          `ยาว ${shadowLen > 99 ? ">99" : shadowLen.toFixed(1)} ม. ทอดไปทาง${compassName(shadowAz)}`;
+      } else {
+        document.getElementById("sun-az").textContent = "ดวงอาทิตย์ตกแล้ว";
+        document.getElementById("sun-alt").textContent = "–";
+        document.getElementById("sun-shadow").textContent = "–";
+      }
+
+      if (!sunPathVisible) return;
+
+      // ---- บนแผนที่: แค่ 3 เส้น + เงา ----
+      const R = 28; // ความยาวเส้นทิศแสง (เมตร)
+      const line = (az, len, color, weight, dashed) => {
+        const end = google.maps.geometry.spherical.computeOffset(sunCenter, len, az);
+        sunPathOverlays.push(new google.maps.Polyline({
+          path: [sunCenter, end], clickable: false, map, zIndex: 990,
+          strokeColor: color, strokeWeight: weight, strokeOpacity: dashed ? 0 : 0.95,
+          icons: dashed ? [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: color, scale: weight }, offset: "0", repeat: "10px" }] : []
+        }));
+        return end;
+      };
+      if (day.rise) line(sunPosition(thaiTime(D.y, D.m, D.d, 0, day.rise), lat, lng).azimuth, R, "#FBBF24", 3, true);
+      if (day.set) line(sunPosition(thaiTime(D.y, D.m, D.d, 0, day.set), lat, lng).azimuth, R, "#DC2626", 3, true);
+
+      if (now.altitude > 0) {
+        line((now.azimuth + 180) % 360, Math.min(3 / Math.tan(now.altitude * DEG), 30), "#1f2937", 5, false);
+        const sunEnd = line(now.azimuth, R, "#F97316", 4, false);
+        sunPathOverlays.push(new google.maps.Marker({
+          position: sunEnd, map, clickable: false, zIndex: 996,
+          title: `ดวงอาทิตย์ ${fmtMin(minute)} น. | ทิศ ${now.azimuth.toFixed(0)}° เงย ${now.altitude.toFixed(0)}°`,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor: "#FFD54F", fillOpacity: 1, strokeColor: "#F97316", strokeWeight: 3 }
+        }));
+      }
+    }
+
+    // ================= 1.3 ระบบล็อกมุมฉาก 90° (ORTHO-SNAP ENGINE) =================
+    function toggleOrthoSnap() {
+      orthoSnapEnabled = !orthoSnapEnabled;
+      const btn = document.getElementById("btn-ortho-snap");
+      if (orthoSnapEnabled) {
+        btn.textContent = "📐 ล็อกมุมฉาก 90°: เปิด";
+        btn.classList.remove("off");
+      } else {
+        btn.textContent = "📐 ล็อกมุมฉาก 90°: ปิด (อิสระ)";
+        btn.classList.add("off");
+      }
+    }
+
+    function getSnappedLatLng(rawLatLng) {
+      if (!orthoSnapEnabled || roofCoords.length < 2) {
+        return rawLatLng;
+      }
+
+      const n = roofCoords.length;
+      const pPrev = roofCoords[n - 2];
+      const pCurr = roofCoords[n - 1];
+
+      const cosLat = Math.cos(pCurr.lat() * Math.PI / 180);
+      const mPerDegLat = 111320;
+      const mPerDegLng = 111320 * cosLat;
+
+      const vx = (pCurr.lng() - pPrev.lng()) * mPerDegLng;
+      const vy = (pCurr.lat() - pPrev.lat()) * mPerDegLat;
+      const lenV = Math.hypot(vx, vy);
+      if (lenV < 0.05) return rawLatLng;
+
+      const ux = -vy / lenV;
+      const uy = vx / lenV;
+
+      const mx = (rawLatLng.lng() - pCurr.lng()) * mPerDegLng;
+      const my = (rawLatLng.lat() - pCurr.lat()) * mPerDegLat;
+
+      let projDist = mx * ux + my * uy;
+
+      if (n === 3) {
+        const p0 = roofCoords[0];
+        const p0x = (p0.lng() - pCurr.lng()) * mPerDegLng;
+        const p0y = (p0.lat() - pCurr.lat()) * mPerDegLat;
+        const idealClosingDist = p0x * ux + p0y * uy;
+
+        if (Math.abs(projDist - idealClosingDist) < 1.8) {
+          projDist = idealClosingDist;
+        }
+      }
+
+      const snappedLng = pCurr.lng() + (projDist * ux) / mPerDegLng;
+      const snappedLat = pCurr.lat() + (projDist * uy) / mPerDegLat;
+
+      return new google.maps.LatLng(snappedLat, snappedLng);
+    }
+
+    // ================= 1.1 ระบบจัดการโปรเจกต์ (SAVE / LOAD / NEW / DELETE / EXPORT / IMPORT) =================
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; });
+    }
+
+    function safeSave(all) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)); return true; }
+      catch (e) { alert("บันทึกลงเครื่องไม่ได้ (พื้นที่เต็มหรือปิดการเก็บข้อมูล) กรุณากด Export สำรองไฟล์"); return false; }
+    }
+
+    function splitCSVLine(line) {
+      var out = [], cur = "", q = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') q = !q;
+        else if (ch === "," && !q) { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function getAllSavedProjects() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCurrentProject(silent = false) {
+      const nameInput = document.getElementById("project-name").value.trim() || "โปรเจกต์ไม่มีชื่อ";
+      const pinPos = targetPin ? targetPin.getPosition() : { lat: () => 16.743503, lng: () => 100.196935 };
+
+      const projectData = {
+        id: activeProjectId,
+        name: nameInput,
+        updatedAt: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }),
+        roof: {
+          lat: pinPos.lat(),
+          lng: pinPos.lng(),
+          zoom: map ? map.getZoom() : 19,
+          polygonCoords: roofCoords.map(c => ({ lat: c.lat(), lng: c.lng() })),
+          roofShading: document.getElementById("roof-shading").value,
+          rackTilt: parseFloat(document.getElementById("rack-tilt").value) || 10,
+          pitchFromApi: pitchFromApi,
+          roofPitch: parseFloat(document.getElementById("roof-pitch").value) || 0,
+          roofMaterial: document.getElementById("roof-material").value,
+          azimuthDeg: detectedAzimuthDeg,
+          azimuthSource: azimuthSourceText,
+          sunshineYear: currentSunshineYear,
+          sunshineSource: sunshineSourceText
+        },
+        load: {
+          gsheetUrl: document.getElementById("gsheet-url").value.trim(),
+          elecRate: parseFloat(document.getElementById("elec-rate").value) || 4.18,
+          gridPhase: document.getElementById("grid-phase").value,
+          systemGoal: document.getElementById("system-goal").value,
+          hourlyAvgWatts: [...hourlyAvgWatts],
+          peakWatts: peakWatts,
+          totalRowsLoaded: totalRowsLoaded
+        }
+      };
+
+      const allProjects = getAllSavedProjects();
+      allProjects[activeProjectId] = projectData;
+      safeSave(allProjects);
+
+      refreshProjectDropdown(activeProjectId);
+      try { localStorage.setItem("solarprom_last", activeProjectId); } catch (e) {}
+
+      const statusEl = document.getElementById("project-save-status");
+      statusEl.textContent = `✓ บันทึกแล้ว (${projectData.updatedAt})`;
+      if (!silent) {
+        setTimeout(() => { statusEl.textContent = ""; }, 4000);
+      }
+    }
+
+    function refreshProjectDropdown(selectedId = "") {
+      const selector = document.getElementById("project-selector");
+      const allProjects = getAllSavedProjects();
+      const ids = Object.keys(allProjects);
+
+      selector.innerHTML = `<option value="">-- เลือกโปรเจกต์ที่บันทึกไว้ (${ids.length}) --</option>`;
+      ids.sort((a, b) => b.localeCompare(a)).forEach(id => {
+        const proj = allProjects[id];
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = `${proj.name} (${proj.updatedAt})`;
+        if (id === selectedId) opt.selected = true;
+        selector.appendChild(opt);
+      });
+    }
+
+    function onSelectProjectDropdown() {
+      const selectedId = document.getElementById("project-selector").value;
+      if (!selectedId) return;
+      loadProjectById(selectedId);
+    }
+
+    function loadProjectById(id) {
+      const allProjects = getAllSavedProjects();
+      const proj = allProjects[id];
+      if (!proj) return;
+
+      activeProjectId = proj.id;
+      document.getElementById("project-name").value = proj.name;
+
+      clearPolygon();
+      const targetLatLng = new google.maps.LatLng(proj.roof.lat, proj.roof.lng);
+      map.setCenter(targetLatLng);
+      map.setZoom(proj.roof.zoom || 20);
+      targetPin.setPosition(targetLatLng);
+      drawSunPath(targetLatLng);
+
+      document.getElementById("roof-pitch").value = proj.roof.roofPitch ?? 10;
+      const oldMat = { cpac: "concretetile", tile: "fibercement", concrete: "flat" }; // แปลงค่าจากเวอร์ชันเก่า
+      document.getElementById("roof-material").value = oldMat[proj.roof.roofMaterial] || proj.roof.roofMaterial || "metalsheet";
+      document.getElementById("roof-shading").value = proj.roof.roofShading || "1";
+      document.getElementById("rack-tilt").value = proj.roof.rackTilt || 10;
+      pitchFromApi = !!proj.roof.pitchFromApi;
+
+      currentSunshineYear = proj.roof.sunshineYear || 1750;
+      sunshineSourceText = proj.roof.sunshineSource || "ค่ามาตรฐานประเทศไทย";
+      sunshineIsRoofSpecific = sunshineSourceText.indexOf("ผืนหลังคา") >= 0;
+      const psh = currentSunshineYear / 365;
+      document.getElementById("sunshine-year").textContent = `${currentSunshineYear.toFixed(0)} ชม.`;
+      document.getElementById("sunshine-source").textContent = sunshineSourceText;
+      document.getElementById("peak-sun-hours").textContent = `${psh.toFixed(2)} ชม./วัน`;
+
+      if (proj.roof.polygonCoords && proj.roof.polygonCoords.length > 0) {
+        proj.roof.polygonCoords.forEach(pt => {
+          addRoofPoint(new google.maps.LatLng(pt.lat, pt.lng), true);
+        });
+        drawSunPath(getPolygonCentroid(roofCoords));
+      }
+
+      if (proj.roof.azimuthDeg !== undefined) {
+        detectedAzimuthDeg = proj.roof.azimuthDeg;
+        azimuthSourceText = proj.roof.azimuthSource || "ข้อมูลที่บันทึกไว้";
+        updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+        if (roofCoords.length >= 2) {
+          drawDirectionArrow(getPolygonCentroid(roofCoords), detectedAzimuthDeg);
+        }
+      }
+      recalculateAll();
+
+      if (proj.load) {
+        document.getElementById("gsheet-url").value = proj.load.gsheetUrl || "";
+        document.getElementById("elec-rate").value = proj.load.elecRate || 4.18;
+        document.getElementById("grid-phase").value = proj.load.gridPhase || "1";
+        document.getElementById("system-goal").value = proj.load.systemGoal || "daytime";
+
+        hourlyAvgWatts = proj.load.hourlyAvgWatts ? [...proj.load.hourlyAvgWatts] : new Array(24).fill(0);
+        peakWatts = proj.load.peakWatts || 0;
+        totalRowsLoaded = proj.load.totalRowsLoaded || 0;
+
+        if (totalRowsLoaded > 0) {
+          document.getElementById("sheet-status").innerHTML =
+            `<span style="color:#166534; font-weight:bold;">✓ โหลดข้อมูลการใช้ไฟจากโปรเจกต์ "${escapeHtml(proj.name)}" (${totalRowsLoaded} รายการ)</span>`;
+          analyzeLoadData();
+        } else {
+          document.getElementById("sheet-status").textContent = "* ยังไม่มีข้อมูลการใช้ไฟในโปรเจกต์นี้";
+          updateChart();
+        }
+      }
+
+      document.getElementById("project-save-status").textContent = `📂 เปิดโปรเจกต์ "${proj.name}" แล้ว`;
+    }
+
+    function createNewProject() {
+      if (!confirm("ต้องการสร้างโปรเจกต์ใหม่ (ล้างค่าหน้าจอปัจจุบัน) ใช่หรือไม่?")) return;
+
+      activeProjectId = "proj_" + Date.now();
+      document.getElementById("project-name").value = "บ้านตัวอย่างใหม่";
+      document.getElementById("project-selector").value = "";
+
+      clearPolygon();
+      lastSolarData = null;
+      sunshineIsRoofSpecific = false;
+      currentSunshineYear = 1750;
+      sunshineSourceText = "ค่ามาตรฐานประเทศไทย";
+      detectedAzimuthDeg = 180;
+      azimuthSourceText = "ค่าเริ่มต้นทิศใต้";
+      orientationFactor = 1.00;
+      document.getElementById("sunshine-year").textContent = "1,750 ชม.";
+      document.getElementById("sunshine-source").textContent = sunshineSourceText;
+      document.getElementById("peak-sun-hours").textContent = "4.79 ชม./วัน";
+      document.getElementById("roof-pitch").value = MATERIALS.metalsheet.pitch;
+      document.getElementById("roof-material").value = "metalsheet";
+      document.getElementById("roof-shading").value = "1";
+      document.getElementById("rack-tilt").value = 10;
+      pitchFromApi = false;
+      lightFactor = 1;
+      document.getElementById("azimuth-text").textContent = "รอวาดบนแผนที่...";
+      document.getElementById("azimuth-sub").textContent = "";
+
+      document.getElementById("gsheet-url").value = "";
+      hourlyAvgWatts = new Array(24).fill(0);
+      peakWatts = 0;
+      totalRowsLoaded = 0;
+      document.getElementById("daily-kwh").textContent = "0.0";
+      document.getElementById("monthly-bill").textContent = "0";
+      document.getElementById("daytime-kwh").textContent = "0.0";
+      document.getElementById("daytime-avg-w").textContent = "0";
+      document.getElementById("daytime-pct").textContent = "0";
+      document.getElementById("peak-load-w").textContent = "0";
+      document.getElementById("peak-current-a").textContent = "0.0";
+      document.getElementById("rec-kwp").textContent = "0.00";
+      document.getElementById("roof-fit-note").textContent = "รอข้อมูลการใช้ไฟ...";
+      document.getElementById("record-count-badge").textContent = "0 รายการ";
+      updateChart();
+
+      recalculateAll();
+      document.getElementById("project-save-status").textContent = "✨ พร้อมสร้างโปรเจกต์ใหม่";
+    }
+
+    function deleteSelectedProject() {
+      const selectedId = document.getElementById("project-selector").value;
+      if (!selectedId) {
+        alert("กรุณาเลือกโปรเจกต์จากรายการด้านซ้ายก่อนกดลบครับ");
+        return;
+      }
+      const allProjects = getAllSavedProjects();
+      const targetName = allProjects[selectedId]?.name || selectedId;
+      if (!confirm(`ยืนยันการลบโปรเจกต์ "${targetName}" ออกจากเครื่องถาวร?`)) return;
+
+      delete allProjects[selectedId];
+      safeSave(allProjects);
+      refreshProjectDropdown();
+      document.getElementById("project-save-status").textContent = `🗑️ ลบ "${targetName}" แล้ว`;
+    }
+
+    function exportProjectJSON() {
+      saveCurrentProject(true);
+      const allProjects = getAllSavedProjects();
+      const proj = allProjects[activeProjectId];
+      if (!proj) return;
+
+      const blob = new Blob([JSON.stringify(proj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `SOLARPROM_${proj.name.replace(/\s+/g, "_")}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importProjectJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!imported || !imported.roof) throw new Error("รูปแบบไฟล์โปรเจกต์ไม่ถูกต้อง");
+
+          const newId = "proj_" + Date.now();
+          imported.name = String(imported.name || "โปรเจกต์นำเข้า");
+          imported.id = newId;
+          imported.updatedAt = new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+
+          const allProjects = getAllSavedProjects();
+          allProjects[newId] = imported;
+          safeSave(allProjects);
+
+          refreshProjectDropdown(newId);
+          loadProjectById(newId);
+          alert(`นำเข้าโปรเจกต์ "${imported.name}" เรียบร้อยแล้ว!`);
+        } catch (err) {
+          alert("ไม่สามารถนำเข้าไฟล์ได้: " + err.message);
+        }
+        event.target.value = "";
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= สลับหน้าขั้นตอน 1 <-> 2 =================
+    function switchPhase(stepNum) {
+      document.querySelectorAll(".phase-container").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".step").forEach(el => el.classList.remove("active"));
+
+      document.getElementById(`phase-${stepNum}`).classList.add("active");
+      document.getElementById(`nav-step-${stepNum}`).classList.add("active");
+
+      if (stepNum === 2 && totalRowsLoaded > 0) {
+        analyzeLoadData();
+      }
+    }
+
+    function goToPhase2() {
+      savedMaxPanels = parseInt(document.getElementById("max-panels").textContent) || 0;
+      savedMaxKwp = parseFloat(document.getElementById("max-kwp").textContent) || 0;
+
+      if (savedMaxPanels === 0) {
+        if (!confirm("ยังไม่ได้วาดกรอบหลังคา (รองรับ 0 แผง) ต้องการข้ามไปดูหน้าข้อมูลการใช้ไฟฟ้าก่อนหรือไม่?")) {
+          return;
+        }
+      }
+      switchPhase(2);
+    }
+
+    // ================= ฟังก์ชันภาพจำลองหน้าตัดความชันหลังคา =================
+    function isFlatRoof() { return document.getElementById("roof-material").value === "flat"; }
+
+    function onMaterialChange() {
+      const m = MATERIALS[document.getElementById("roof-material").value];
+      if (!pitchFromApi) document.getElementById("roof-pitch").value = m.pitch;
+      recalculateAll();
+    }
+
+    function onPitchInput() {
+      pitchFromApi = false;
+      recalculateAll();
+    }
+
+    // มุมเงยต่ำสุดที่ต้องไม่บังกันระหว่างแถว: 21 ธ.ค. เวลา 09:00 (เกณฑ์นิยม ไม่บังช่วง 9:00–15:00 ทั้งปี)
+    function designSunAltitude(lat, lng) {
+      const y = new Date().getFullYear();
+      return Math.max(10, sunPosition(thaiTime(y, 12, 21, 9), lat, lng).altitude);
+    }
+
+    // ================= ฟังก์ชันส่วนที่ 1 (วาดหลังคา + ตรวจจับทิศทาง) =================
+    function addRoofPoint(latLng, skipOrientation = false) {
+      roofCoords.push(latLng);
+      roofPolygon.setPaths(roofCoords);
+
+      const marker = new google.maps.Marker({
+        position: latLng,
+        map: map,
+        draggable: true,
+        zIndex: 999,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">' +
+            '<circle cx="9" cy="9" r="7" fill="#C19A6B" stroke="#35281E" stroke-width="2.5"/>' +
+            '</svg>'
+          ),
+          anchor: new google.maps.Point(9, 9)
+        }
+      });
+
+      marker.addListener("drag", () => syncPolygonFromMarkers());
+      vertexMarkers.push(marker);
+      
+      if (!skipOrientation && roofCoords.length >= 2) {
+        analyzePolygonOrientation();
+      }
+      if (roofCoords.length >= 3) {
+        drawSunPath(getPolygonCentroid(roofCoords));
+      }
+
+      const snapStatus = orthoSnapEnabled ? "ล็อกมุมฉาก 90° ทำงานอยู่" : "โหมดวาดอิสระ";
+      document.getElementById("map-tip").innerHTML = 
+        `<b style="color:#C19A6B;">✓ ปักจุดที่ ${vertexMarkers.length} แล้ว!</b> (${snapStatus})<br>ขยับเมาส์เพื่อดูเส้นไกด์สีเหลืองตั้งฉาก 90° กับด้านก่อนหน้า`;
+
+      recalculateAll();
+    }
+
+    function analyzePolygonOrientation() {
+      if (roofCoords.length < 2) return;
+
+      const centroid = getPolygonCentroid(roofCoords);
+
+      if (roofCoords.length >= 3 && lastSolarData && lastSolarData.solarPotential && lastSolarData.solarPotential.roofSegmentStats) {
+        const matchedSeg = findMatchingRoofSegment(centroid, lastSolarData.solarPotential.roofSegmentStats);
+        if (matchedSeg && matchedSeg.azimuthDegrees !== undefined) {
+          detectedAzimuthDeg = matchedSeg.azimuthDegrees;
+          azimuthSourceText = "3D Solar API (ตรงตามผืนหลังคา)";
+          if (!applySegmentSunshine(matchedSeg)) useBaselineSunshine();
+          updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+          
+          if (matchedSeg.pitchDegrees !== undefined) {
+            document.getElementById("roof-pitch").value = Math.round(matchedSeg.pitchDegrees);
+            pitchFromApi = true;
+          }
+          drawDirectionArrow(centroid, detectedAzimuthDeg);
+          return;
+        }
+      }
+
+      // ขอบแรก (จุด 1 → 2) คือชายคา: หลังคาลาดลงไปทาง "นอกรูป" ตั้งฉากกับขอบนี้
+      const sph = google.maps.geometry.spherical;
+      const edgeHeading = sph.computeHeading(roofCoords[0], roofCoords[1]);
+      const n1 = (edgeHeading + 90 + 360) % 360, n2 = (edgeHeading - 90 + 360) % 360;
+      if (roofCoords.length >= 3) {
+        const mid = sph.interpolate(roofCoords[0], roofCoords[1], 0.5);
+        const toCenter = sph.computeHeading(mid, centroid);
+        const diff = h => Math.abs(((h - toCenter + 540) % 360) - 180); // 180 = ตรงข้ามกับทิศไปกลางรูป
+        detectedAzimuthDeg = diff(n1) >= diff(n2) ? n1 : n2;
+      } else {
+        detectedAzimuthDeg = Math.abs(180 - n1) <= Math.abs(180 - n2) ? n1 : n2; // ยังไม่ครบรูป: เดาด้านใต้ไว้ก่อน
+      }
+      azimuthSourceText = "จากแนวชายคา (ขอบที่วาดเป็นเส้นแรก)";
+      if (sunshineIsRoofSpecific) useBaselineSunshine(); // วาดไม่ตรงผืนใน API → กลับไปใช้ค่าแนวราบ × ตัวคูณ
+
+      updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+      drawDirectionArrow(centroid, detectedAzimuthDeg);
+    }
+
+    // ใช้ค่ามัธยฐาน (quantile ที่ 5 จาก 0-10) ของผืนหลังคา แทน maxSunshineHoursPerYear (ค่าสูงสุดจุดเดียว → ประเมินเกินจริง)
+    function applySunshine(hours, roofSpecific, sourceText) {
+      currentSunshineYear = hours;
+      sunshineIsRoofSpecific = roofSpecific;
+      sunshineSourceText = sourceText;
+      document.getElementById("sunshine-year").textContent = `${Math.round(hours).toLocaleString("th-TH")} ชม.`;
+      document.getElementById("sunshine-source").textContent = sourceText;
+      document.getElementById("peak-sun-hours").textContent = `${(hours / 365).toFixed(2)} ชม./วัน`;
+      if (typeof map !== "undefined" && map) recalculateAll();
+    }
+
+    function applySegmentSunshine(seg) {
+      const q = seg && seg.stats && seg.stats.sunshineQuantiles;
+      if (q && q.length) {
+        applySunshine(q[Math.floor(q.length / 2)], true, "Solar API: มัธยฐานของผืนหลังคานี้");
+        return true;
+      }
+      return false;
+    }
+
+    // ================= วิธีที่ 2: กริดค่าแสงทั่วไทยจาก NASA POWER (ไฟล์ solar_grid_th.json) =================
+    let sunGrid = null;
+    fetch("solar_grid_th.json").then(r => r.ok ? r.json() : null).then(j => {
+      sunGrid = j;
+      if (j && !sunshineIsRoofSpecific && typeof google !== "undefined" && targetPin) useBaselineSunshine();
+    }).catch(() => {});
+
+    // ค่า PSH แนวราบ ณ พิกัดใด ๆ ด้วย bilinear interpolation (ข้ามจุดที่ไม่มีข้อมูล)
+    function gridPSH(lat, lng, field = "ann", monthIdx = null) {
+      if (!sunGrid) return null;
+      const g = sunGrid.meta, s = g.step_deg;
+      const fy = (lat - g.lat_min) / s, fx = (lng - g.lon_min) / s;
+      if (fy < 0 || fx < 0 || fy > g.n_lat - 1 || fx > g.n_lon - 1) return null;
+      const y0 = Math.floor(fy), x0 = Math.floor(fx);
+      const y1 = Math.min(y0 + 1, g.n_lat - 1), x1 = Math.min(x0 + 1, g.n_lon - 1);
+      const dy = fy - y0, dx = fx - x0;
+      const val = (y, x) => field === "ann" ? sunGrid.ann[y][x] : (sunGrid.monthly[y][x] || [])[monthIdx];
+      let sum = 0, wsum = 0;
+      [[y0, x0, (1 - dy) * (1 - dx)], [y0, x1, (1 - dy) * dx], [y1, x0, dy * (1 - dx)], [y1, x1, dy * dx]].forEach(([y, x, w]) => {
+        const v = val(y, x);
+        if (v !== null && v !== undefined && w > 0) { sum += v * w; wsum += w; }
+      });
+      return wsum > 0 ? sum / wsum : null;
+    }
+
+    function useBaselineSunshine() {
+      const c = (roofCoords.length >= 3) ? getPolygonCentroid(roofCoords) : (targetPin ? targetPin.getPosition() : null);
+      const psh = c ? gridPSH(c.lat(), c.lng()) : null;
+      if (psh) applySunshine(psh * 365, false, "NASA POWER (กริดทั่วไทย) แนวราบ × ตัวคูณทิศ/ความชัน");
+      else applySunshine(BASELINE_SUN_HOURS, false, "ค่ามาตรฐานไทย (แนวราบ) × ตัวคูณทิศ/ความชัน");
+    }
+
+    function findMatchingRoofSegment(centroid, segments) {
+      let bestSeg = null;
+      let minDist = Infinity;
+
+      // 1) ผืนที่กรอบ boundingBox ครอบจุดกลางรูปที่วาด  2) ถ้าไม่มี ใช้ผืนที่ใกล้สุดไม่เกิน 15 ม.
+      const inBox = segments.filter(s => s.boundingBox && s.boundingBox.sw && s.boundingBox.ne &&
+        centroid.lat() >= s.boundingBox.sw.latitude && centroid.lat() <= s.boundingBox.ne.latitude &&
+        centroid.lng() >= s.boundingBox.sw.longitude && centroid.lng() <= s.boundingBox.ne.longitude);
+      if (inBox.length) segments = inBox;
+      segments.forEach(seg => {
+        if (!seg.center) return;
+        const segCenter = new google.maps.LatLng(seg.center.latitude, seg.center.longitude);
+        const dist = google.maps.geometry.spherical.computeDistanceBetween(centroid, segCenter);
+        if (dist < 15 && dist < minDist) {
+          minDist = dist;
+          bestSeg = seg;
+        }
+      });
+      return bestSeg;
+    }
+
+    function getPolygonCentroid(coords) {
+      let latSum = 0, lngSum = 0;
+      coords.forEach(c => {
+        latSum += c.lat();
+        lngSum += c.lng();
+      });
+      return new google.maps.LatLng(latSum / coords.length, lngSum / coords.length);
+    }
+
+    function drawDirectionArrow(centroid, azimuthDeg) {
+      if (directionArrowLine) directionArrowLine.setMap(null);
+      if (sunMarker) sunMarker.setMap(null);
+      if (roofCoords.length < 2) return;
+
+      const bounds = new google.maps.LatLngBounds();
+      roofCoords.forEach(pt => bounds.extend(pt));
+      const span = google.maps.geometry.spherical.computeDistanceBetween(bounds.getSouthWest(), bounds.getNorthEast());
+      const rayLength = Math.max(5.5, Math.min(span * 0.45, 18));
+
+      const facePos = google.maps.geometry.spherical.computeOffset(centroid, rayLength, azimuthDeg);
+
+      directionArrowLine = new google.maps.Polyline({
+        path: [centroid, facePos],
+        geodesic: true,
+        strokeColor: "#FF9800",
+        strokeOpacity: 1.0,
+        strokeWeight: 3.5,
+        icons: [{
+          icon: {
+            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+            scale: 4,
+            fillColor: "#FF9800",
+            fillOpacity: 1,
+            strokeWeight: 1.5,
+            strokeColor: "#35281E"
+          },
+          offset: "100%"
+        }],
+        map: map,
+        zIndex: 998
+      });
+
+      // ป้ายบอกว่าหลังคาหันไปทิศไหน (เดิมเป็นรูปดวงอาทิตย์ ซึ่งชวนเข้าใจผิดว่าเป็นตำแหน่งแดด)
+      sunMarker = new MapLabel(facePos, `หลังคาหันทิศ ${azimuthDeg.toFixed(0)}°`, "");
+    }
+
+    function flipAzimuth180() {
+      detectedAzimuthDeg = (detectedAzimuthDeg + 180) % 360;
+      azimuthSourceText = "สลับด้านรับแดดด้วยตนเอง";
+      updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+      if (roofCoords.length >= 2) {
+        drawDirectionArrow(getPolygonCentroid(roofCoords), detectedAzimuthDeg);
+      }
+    }
+
+    function updateAzimuthUI(deg, sourceText) {
+      let dirName = "";
+      if (deg >= 337.5 || deg < 22.5) dirName = "ทิศเหนือ (N)";
+      else if (deg >= 22.5 && deg < 67.5) dirName = "ทิศตะวันออกเฉียงเหนือ (NE)";
+      else if (deg >= 67.5 && deg < 112.5) dirName = "ทิศตะวันออก (E)";
+      else if (deg >= 112.5 && deg < 157.5) dirName = "ทิศตะวันออกเฉียงใต้ (SE)";
+      else if (deg >= 157.5 && deg < 202.5) dirName = "ทิศใต้ (S) ★ ดีที่สุด";
+      else if (deg >= 202.5 && deg < 247.5) dirName = "ทิศตะวันตกเฉียงใต้ (SW)";
+      else if (deg >= 247.5 && deg < 292.5) dirName = "ทิศตะวันตก (W)";
+      else dirName = "ทิศตะวันตกเฉียงเหนือ (NW)";
+
+      // คิดจากเรขาคณิตดวงอาทิตย์จริงทั้งปี: ขึ้นกับทั้ง "ทิศ" และ "มุมเอียงแผง" (เทียบกับวางแผงแนวราบ)
+      const flat = isFlatRoof();
+      const tilt = flat ? (parseFloat(document.getElementById("rack-tilt").value) || 0)
+                        : (parseFloat(document.getElementById("roof-pitch").value) || 0);
+      const panelAz = flat ? 180 : deg;   // ดาดฟ้า: หันแผงไปทิศใต้ได้อิสระ
+      const shading = parseFloat(document.getElementById("roof-shading").value) || 1;
+      const c = (roofCoords.length >= 3) ? getPolygonCentroid(roofCoords) : (targetPin ? targetPin.getPosition() : null);
+      orientationFactor = c ? transpositionFactor(c.lat(), c.lng(), tilt, panelAz) : 1;
+      lightFactor = sunshineIsRoofSpecific ? 1 : orientationFactor * shading;
+      if (flat) { dirName = "หลังคาแบน: หันแผงไปทิศใต้"; deg = 180; }
+      document.getElementById("azimuth-text").textContent = flat ? dirName : `${dirName} (${deg.toFixed(0)}°)`;
+      document.getElementById("azimuth-sub").textContent = sunshineIsRoofSpecific
+        ? `Solar API รวมผลทิศ ความชัน และเงาไว้แล้ว`
+        : `รับแสง ${(orientationFactor * 100).toFixed(1)}% ของแผงวางราบ` + (shading < 1 ? ` × เงา ${shading}` : "") + (flat ? ` · มุมขาตั้ง ${tilt}°` : ` · ${sourceText}`);
+    }
+
+    function syncPolygonFromMarkers() {
+      roofCoords = vertexMarkers.map(m => m.getPosition());
+      roofPolygon.setPaths(roofCoords);
+      if (roofCoords.length >= 2) analyzePolygonOrientation();
+      if (roofCoords.length >= 3) drawSunPath(getPolygonCentroid(roofCoords));
+      recalculateAll();
+    }
+
+    function undoLastPoint() {
+      if (vertexMarkers.length === 0) return;
+      vertexMarkers.pop().setMap(null);
+      roofCoords.pop();
+      roofPolygon.setPaths(roofCoords);
+      if (previewGuideLine) previewGuideLine.setPath([]);
+      if (roofCoords.length >= 2) {
+        analyzePolygonOrientation();
+      } else {
+        if (directionArrowLine) { directionArrowLine.setMap(null); directionArrowLine = null; }
+        if (sunMarker) { sunMarker.setMap(null); sunMarker = null; }
+      }
+      recalculateAll();
+    }
+
+    function clearPolygon() {
+      roofCoords = [];
+      roofPolygon.setPaths([]);
+      vertexMarkers.forEach(m => m.setMap(null));
+      vertexMarkers = [];
+      if (previewGuideLine) previewGuideLine.setPath([]);
+      if (directionArrowLine) {
+        directionArrowLine.setMap(null);
+        directionArrowLine = null;
+      }
+      if (sunMarker) {
+        sunMarker.setMap(null);
+        sunMarker = null;
+      }
+      recalculateAll();
+    }
+
+    function toggleDrawMode() {
+      isDrawing = !isDrawing;
+      const btn = document.getElementById("btn-toggle-draw");
+      const tip = document.getElementById("map-tip");
+
+      if (isDrawing) {
+        btn.textContent = "กำลังวาด... (กดเพื่อหยุดวาด)";
+        btn.classList.add("active");
+        map.setOptions({ draggableCursor: "crosshair" });
+        tip.innerHTML = `<b style="color:#C19A6B;">● โหมดวาดกำลังทำงาน:</b> วาดเฉพาะ<b>ผืนที่จะติดแผง</b> คลิกจุดที่ 1 และ 2 ตาม<b>แนวชายคา (ขอบล่างที่น้ำฝนไหลลง)</b> ระบบใช้ขอบนี้หาทิศหลังคา`;
+      } else {
+        btn.textContent = "เริ่มวาดกรอบหลังคา";
+        btn.classList.remove("active");
+        map.setOptions({ draggableCursor: null });
+        if (previewGuideLine) previewGuideLine.setPath([]);
+        tip.innerHTML = `<b>โหมดสำรวจหลังคา:</b> คลิกบนหลังคาไหนก็ได้เพื่อย้ายหมุดสีแดงและดึงค่าแสง หรือลากจุดวงกลมสีทองเพื่อปรับมุมหลังคา`;
+      }
+    }
+
+    function recalculateAll() {
+      const count = roofCoords.length;
+      document.getElementById("point-count").textContent = count;
+      const flat = isFlatRoof();
+      const m = MATERIALS[document.getElementById("roof-material").value];
+
+      // UI ตามวัสดุ
+      document.getElementById("pitch-group").style.display = flat ? "none" : "";
+      document.getElementById("rack-group").style.display = flat ? "" : "none";
+      document.getElementById("btn-flip").style.display = flat ? "none" : "";
+      document.getElementById("pitch-hint").textContent = flat
+        ? "แผงวางบนขาตั้งเอียงไปทิศใต้ ต้องเว้นระยะระหว่างแถวไม่ให้เงาบังกัน (ระบบคำนวณให้)"
+        : (pitchFromApi ? "ความชันจาก Google Solar API (แม่นที่สุด)"
+                        : `ค่าเริ่มต้นตามวัสดุ (${m.range}) · วัดจริงได้ด้วยแอปวัดมุมในมือถือ`);
+
+      const area2D = count >= 3 ? google.maps.geometry.spherical.computeArea(roofCoords) : 0;
+      updateMeasureLabels(area2D);
+      if (roofCoords.length >= 2 || lastSolarData) updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+
+      // 1) พื้นที่จริงตามความชัน
+      const pitchDeg = flat ? 0 : (parseFloat(document.getElementById("roof-pitch").value) || 0);
+      const cosP = Math.cos(pitchDeg * DEG);
+      const area3D = area2D / cosP;
+
+      // 2) หักระยะร่นขอบ: A − P·s + 4s² (สูตรของสี่เหลี่ยม ใช้ประมาณรูปทั่วไป)
+      //    เส้นรอบรูปตามความชัน: ด้านขนานชายคาไม่เปลี่ยน ด้านตามลาดยาวขึ้น 1/cos → ใช้ค่าเฉลี่ย
+      let perim2D = 0;
+      for (let i = 0; i < count && count >= 3; i++) {
+        perim2D += google.maps.geometry.spherical.computeDistanceBetween(roofCoords[i], roofCoords[(i + 1) % count]);
+      }
+      const perim3D = perim2D * (1 + 1 / cosP) / 2;
+      const afterSetback = Math.max(0, area3D - perim3D * SETBACK_M + 4 * SETBACK_M * SETBACK_M);
+
+      // 3) สัดส่วนที่วางแผงได้
+      let coverage = PACKING, usableNote = `หักระยะร่นขอบ ${SETBACK_M} ม. × วางแผงได้ ${PACKING * 100}%`;
+      if (flat && count >= 3) {
+        // ดาดฟ้า: ระยะห่างแถว (row pitch) = L·cosβ + L·sinβ / tan(α)  → GCR = L / row pitch
+        const c = getPolygonCentroid(roofCoords);
+        const beta = (parseFloat(document.getElementById("rack-tilt").value) || 0) * DEG;
+        const alpha = designSunAltitude(c.lat(), c.lng()) * DEG;
+        const gcr = 1 / (Math.cos(beta) + Math.sin(beta) / Math.tan(alpha));
+        coverage = PACKING * gcr;
+        usableNote = `หักระยะร่น ${SETBACK_M} ม. · เว้นระยะแถวกันเงา (GCR ${gcr.toFixed(2)})`;
+      }
+      const areaUsable = afterSetback * coverage;
+
+      // 4) จำนวนแผงและกำลังติดตั้ง
+      const maxPanels = Math.floor(areaUsable / PANEL_AREA);
+      const maxKwp = maxPanels * PANEL_WATT / 1000;
+      savedMaxPanels = maxPanels;
+      savedMaxKwp = maxKwp;
+
+      // 5) ผลผลิตต่อ kWp ต่อวัน = PSH × ตัวคูณแสง × PR
+      const psh = currentSunshineYear / 365;
+      const yieldKwp = psh * lightFactor * PERFORMANCE_RATIO;
+
+      document.getElementById("area-2d").textContent = area2D.toFixed(2);
+      document.getElementById("area-3d").textContent = area3D.toFixed(2);
+      document.getElementById("area-3d-sub").textContent = flat ? "หลังคาแบน: เท่ากับพื้นที่ด้านบน" : `= ${area2D.toFixed(1)} ÷ cos(${pitchDeg}°)`;
+      document.getElementById("area-usable").textContent = areaUsable.toFixed(2);
+      document.getElementById("area-usable-sub").textContent = usableNote;
+      document.getElementById("max-panels").textContent = maxPanels;
+      document.getElementById("max-kwp").textContent = maxKwp.toFixed(2);
+      document.getElementById("yield-kwp").textContent = yieldKwp.toFixed(2);
+      document.getElementById("yield-sub").textContent =
+        `${psh.toFixed(2)} × ${lightFactor.toFixed(3)} × PR ${PERFORMANCE_RATIO}`;
+      document.getElementById("max-kwh-day").textContent = (maxKwp * yieldKwp).toFixed(1);
+    }
+
+    function executeSearch() {
+      const val = document.getElementById("search-box").value.trim();
+      if (!val) return;
+      const coordMatch = val.match(/^(-?\d+(\.\d+)?),\s*(-?\d+(\.\d+)?)$/);
+      if (coordMatch) {
+        moveToLocation(new google.maps.LatLng(parseFloat(coordMatch[1]), parseFloat(coordMatch[3])), val);
+        return;
+      }
+      geocoder.geocode({ address: val }, (results, status) => {
+        if (status === "OK" && results[0]) {
+          moveToLocation(results[0].geometry.location, results[0].formatted_address);
+        } else {
+          alert("ไม่พบสถานที่นี้ (" + status + ")");
+        }
+      });
+    }
+
+    function moveToLocation(latLng, title) {
+      map.setCenter(latLng);
+      map.setZoom(20);
+      targetPin.setPosition(latLng);
+      targetPin.setTitle(title);
+      getSolarData(latLng.lat(), latLng.lng());
+      drawSunPath(latLng);
+    }
+
+    async function getSolarData(lat, lng) {
+      const statusEl = document.getElementById("solar-api-status");
+      statusEl.innerHTML = `<span class="badge-info">กำลังดึงข้อมูลความเข้มแสงจาก Google Solar API...</span>`;
+      const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${lat}&location.longitude=${lng}&requiredQuality=BASE&key=${API_KEY}`;
+
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.error) {
+          lastSolarData = null;
+          useBaselineSunshine();
+          statusEl.innerHTML = `<span style="color:#9a6b32;">พื้นที่นี้ยังไม่มีข้อมูล 3D ใน Solar API (ใช้${sunGrid ? "ค่าจากกริด NASA POWER ณ พิกัดนี้" : "ค่าเฉลี่ยมาตรฐานของไทย 4.79 PSH"} แทน)</span>`;
+          return;
+        }
+        lastSolarData = data;
+        useBaselineSunshine();
+        statusEl.innerHTML = `<span class="badge-info" style="background:#f9f5f0; color:#35281E; border: 1px solid #C19A6B;">✓ ดึงข้อมูลแสงแดดสำเร็จ (พิกัด ${lat.toFixed(5)}, ${lng.toFixed(5)})</span>`;
+
+        if (roofCoords.length >= 2) {
+          analyzePolygonOrientation();
+        } else if (data.solarPotential.roofSegmentStats && data.solarPotential.roofSegmentStats.length > 0) {
+          const mainSegment = findMatchingRoofSegment(new google.maps.LatLng(lat, lng), data.solarPotential.roofSegmentStats)
+                              || data.solarPotential.roofSegmentStats[0];
+          applySegmentSunshine(mainSegment);
+          if (mainSegment.azimuthDegrees !== undefined) {
+            detectedAzimuthDeg = mainSegment.azimuthDegrees;
+            azimuthSourceText = "ข้อมูลจริงจาก Solar API";
+            updateAzimuthUI(detectedAzimuthDeg, azimuthSourceText);
+          }
+          if (mainSegment.pitchDegrees !== undefined) {
+            document.getElementById("roof-pitch").value = mainSegment.pitchDegrees.toFixed(0);
+            pitchFromApi = true;
+            recalculateAll();
+          }
+        }
+      } catch (err) {
+        lastSolarData = null;
+        useBaselineSunshine();
+        statusEl.innerHTML = `<span style="color:#b91c1c;">ไม่สามารถเชื่อมต่อ Solar API ได้ (ใช้ค่าเฉลี่ยมาตรฐานแทน)</span>`;
+      }
+    }
+
+    // ================= ฟังก์ชันส่วนที่ 2 (Google Sheets CSV & Load Profile) =================
+    async function fetchGoogleSheetCSV() {
+      const urlInput = document.getElementById("gsheet-url").value.trim();
+      const statusEl = document.getElementById("sheet-status");
+
+      if (!urlInput) {
+        alert("กรุณาวางลิงก์ Google Sheets (แบบ Publish to web .csv) ก่อนครับ");
+        return;
+      }
+
+      statusEl.innerHTML = `<span class="badge-info">กำลังดึงข้อมูลจาก Google Sheets...</span>`;
+
+      try {
+        const res = await fetch(urlInput);
+        if (!res.ok) throw new Error("ไม่สามารถเข้าถึงไฟล์ได้ ตรวจสอบว่าตั้งค่า Publish to web เป็น CSV แล้ว");
+        const csvText = await res.text();
+        parseAndProcessCSV(csvText);
+        statusEl.innerHTML = `<span style="color:#166534; font-weight:bold;">✓ ดึงข้อมูลจาก Google Sheets สำเร็จ (${totalRowsLoaded} แถว)</span>`;
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:#b91c1c;">เกิดข้อผิดพลาด: ${err.message}</span>`;
+      }
+    }
+
+    function parseAndProcessCSV(csvText) {
+      const lines = csvText.trim().split(/\r?\n/);
+      if (lines.length < 2) {
+        alert("ไฟล์ไม่มีข้อมูลเพียงพอ");
+        return;
+      }
+
+      const hourlySums = new Array(24).fill(0);
+      const hourlyCounts = new Array(24).fill(0);
+      peakWatts = 0;
+      totalRowsLoaded = 0;
+
+      var header = splitCSVLine(lines[0]).map(function (h) { return h.toLowerCase(); });
+      var pIdx = header.findIndex(function (h) { return h.indexOf("power") >= 0 && h.indexOf("factor") < 0; });
+      if (pIdx < 0) pIdx = 3;
+      for (let i = 1; i < lines.length; i++) {
+        const cleanCols = splitCSVLine(lines[i]);
+        if (cleanCols.length <= pIdx) continue;
+        const timestampStr = cleanCols[0];
+        const powerW = parseFloat(cleanCols[pIdx]);
+
+        if (isNaN(powerW)) continue;
+
+        const timeMatch = timestampStr.match(/(\d{1,2}):\d{2}/);
+        let hour = timeMatch ? parseInt(timeMatch[1], 10) : (i - 1) % 24;
+        if (hour < 0 || hour > 23) hour = (i - 1) % 24;
+
+        hourlySums[hour] += powerW;
+        hourlyCounts[hour] += 1;
+        if (powerW > peakWatts) peakWatts = powerW;
+        totalRowsLoaded++;
+      }
+
+      for (let h = 0; h < 24; h++) {
+        hourlyAvgWatts[h] = hourlyCounts[h] > 0 ? (hourlySums[h] / hourlyCounts[h]) : 0;
+      }
+
+      analyzeLoadData();
+    }
+
+    function loadDemo7DayData() {
+      const sampleProfile = [
+        650, 580, 520, 480, 460, 550,   // 00:00 - 05:00
+        820, 1150, 1300, 1650, 2100, 2450, // 06:00 - 11:00
+        2800, 3100, 2950, 2600, 2200, 1950, // 12:00 - 17:00
+        2400, 2900, 3200, 2750, 1800, 950   // 18:00 - 23:00
+      ];
+      hourlyAvgWatts = [...sampleProfile];
+      peakWatts = 3850;
+      totalRowsLoaded = 168;
+
+      document.getElementById("sheet-status").innerHTML = 
+        `<span style="color:#9a6b32; font-weight:bold;">✓ โหลดข้อมูลจำลอง 7 วัน (168 ชั่วโมง) เรียบร้อยแล้ว</span>`;
+      
+      analyzeLoadData();
+    }
+
+    function analyzeLoadData() {
+      if (totalRowsLoaded === 0) return;
+
+      const rate = parseFloat(document.getElementById("elec-rate").value) || 4.18;
+      const goal = document.getElementById("system-goal").value;
+      const psh = currentSunshineYear / 365;
+
+      let totalDailyWh = 0;
+      let daytimeWh = 0;
+
+      for (let h = 0; h < 24; h++) {
+        totalDailyWh += hourlyAvgWatts[h];
+        if (h >= 9 && h <= 16) {
+          daytimeWh += hourlyAvgWatts[h];
+        }
+      }
+
+      const dailyKwh = totalDailyWh / 1000;
+      const daytimeKwh = daytimeWh / 1000;
+      const daytimeAvgW = daytimeWh / 8;
+      const daytimePct = dailyKwh > 0 ? (daytimeKwh / dailyKwh) * 100 : 0;
+      const monthlyBill = dailyKwh * 30 * rate;
+
+      const targetKwh = (goal === "daytime") ? daytimeKwh : dailyKwh;
+      var orientAdj = lightFactor;
+      let idealKwp = targetKwh / (psh * PERFORMANCE_RATIO * orientAdj);
+
+      let fitNote = "";
+      if (savedMaxKwp > 0) {
+        if (idealKwp <= savedMaxKwp) {
+          fitNote = `ติดตั้งได้พอดีหลังคา (หลังคารองรับสูงสุด ${savedMaxKwp.toFixed(2)} kWp)`;
+        } else {
+          fitNote = `พื้นที่หลังคาจำกัดที่ ${savedMaxKwp.toFixed(2)} kWp (จากที่ต้องการ ${idealKwp.toFixed(2)} kWp)`;
+          idealKwp = savedMaxKwp;
+        }
+      } else {
+        fitNote = `ยังไม่ได้ระบุพื้นที่หลังคาในขั้นตอนที่ 1`;
+      }
+
+      const recPanels = Math.max(1, Math.round((idealKwp * 1000) / 550));
+      const finalRecKwp = (recPanels * 550) / 1000;
+
+      document.getElementById("daily-kwh").textContent = dailyKwh.toFixed(1);
+      document.getElementById("monthly-bill").textContent = monthlyBill.toLocaleString('th-TH', { maximumFractionDigits: 0 });
+      document.getElementById("daytime-kwh").textContent = daytimeKwh.toFixed(1);
+      document.getElementById("daytime-avg-w").textContent = daytimeAvgW.toFixed(0);
+      document.getElementById("daytime-pct").textContent = daytimePct.toFixed(0);
+      document.getElementById("peak-load-w").textContent = peakWatts.toLocaleString('th-TH');
+      var phaseSel = document.getElementById("grid-phase").value;
+      var PF = 0.9; // ค่าสมมติ
+      var peakA = phaseSel === "3" ? peakWatts / (Math.sqrt(3) * 380 * PF) : peakWatts / (220 * PF);
+      document.getElementById("peak-current-a").textContent = peakA.toFixed(1);
+      document.getElementById("rec-kwp").textContent = finalRecKwp.toFixed(2);
+      document.getElementById("roof-fit-note").textContent = fitNote;
+      document.getElementById("record-count-badge").textContent = `${totalRowsLoaded} รายการ`;
+
+      document.getElementById("engineering-advice").innerHTML = 
+        `จากข้อมูล 7 วัน บ้านลูกค้าใช้ไฟช่วงกลางวัน (09:00–17:00 น.) เฉลี่ย <b>${daytimeAvgW.toFixed(0)} W</b> (${daytimeKwh.toFixed(1)} หน่วย/วัน) ` +
+        `ระบบแนะนำติดตั้งขนาด <b>${finalRecKwp.toFixed(2)} kWp (แผง 550W จำนวน ${recPanels} แผง)</b> ` +
+        `โดยควรเลือกใช้อินเวอร์เตอร์ขนาดไม่ต่ำกว่า <b>${Math.ceil(finalRecKwp)} kW</b> และติดตั้งระบบกันย้อน (Zero Export) เพื่อป้องกันไฟไหลย้อนเข้าสายส่งการไฟฟ้าครับ`;
+
+      updateChart();
+    }
+
+    function initEmptyChart() {
+      const ctx = document.getElementById("loadChart").getContext("2d");
+      const labels = Array.from({ length: 24 }, (_, i) => `${i.toString().padStart(2, '0')}:00`);
+
+      loadChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'กำลังไฟฟ้าเฉลี่ย (Watt)',
+            data: new Array(24).fill(0),
+            backgroundColor: labels.map((_, h) => (h >= 9 && h <= 16) ? '#C19A6B' : '#35281E'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` เฉลี่ย: ${ctx.parsed.y.toFixed(0)} W (${(ctx.parsed.y / 1000).toFixed(2)} kWh)`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'กำลังไฟฟ้า (Watt)' }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!loadChartInstance) return;
+      loadChartInstance.data.datasets[0].data = hourlyAvgWatts;
+      loadChartInstance.update();
+    }
+  </script>
+
+  <script>
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${API_KEY}&libraries=geometry&callback=initMap`;
+    script.async = true;
+    document.head.appendChild(script);
+  </script>
+
+</body>
+</html>
