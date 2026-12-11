@@ -859,7 +859,7 @@
       });
 
       document.getElementById("panel-model").innerHTML = PANEL_MODELS.map(pm =>
-        `<option value="${pm.id}" ${pm.id === "p550" ? "selected" : ""}>${pm.name}</option>`).join("");
+        `<option value="${pm.id}" ${pm.id === DEFAULT_PANEL_ID ? "selected" : ""}>${pm.name}</option>`).join("");
       recalculateAll();
       initSunCard();
       drawSunPath(new google.maps.LatLng(defaultPos.lat, defaultPos.lng));
@@ -1303,11 +1303,14 @@
       flat:         { name: "ดาดฟ้าคอนกรีต (หลังคาแบน)", pitch: 0, range: "แผงวางบนขาตั้งเอียงหันใต้", mount: "ขาตั้ง Ballast", mountCm: 0 }
     };
     // รุ่นแผง: ราคา (บาท/แผง) ใส่จริงในขั้นใบเสนอราคา
+    // ค่าไฟฟ้าที่ STC จาก datasheet (ใช้เลือกอินเวอร์เตอร์/จัด string ขั้นถัดไป) · tc* = %/°C, null = ไม่มีข้อมูล
     const PANEL_MODELS = [
-      { id: "p450", name: "โมโน 450 W", watt: 450, length: 2.094, width: 1.038, price: null },
-      { id: "p550", name: "โมโน 550 W", watt: 550, length: 2.278, width: 1.134, price: null },
-      { id: "p610", name: "N-type 610 W", watt: 610, length: 2.382, width: 1.134, price: null }
+      { id: "p450", name: "LONGi 450 W · Mono PERC", model: "LONGi LR4-72HPH-450M", watt: 450, length: 2.094, width: 1.038, vmp: 41.5, imp: 10.85, voc: 49.3, isc: 11.60, tcPmax: -0.35, tcVoc: -0.270, tcIsc: null, maxFuse: 20, price: null },
+      { id: "p550", name: "JA Solar 550 W · Mono PERC", model: "JA Solar JAM72S30-550/MR", watt: 550, length: 2.278, width: 1.134, vmp: 41.96, imp: 13.11, voc: 49.90, isc: 14.00, tcPmax: -0.350, tcVoc: -0.275, tcIsc: 0.045, maxFuse: 25, price: null },
+      { id: "p610", name: "Trina 610 W · N-type TOPCon", model: "Trina TSM-610NEG19RC.20", watt: 610, length: 2.382, width: 1.134, vmp: 39.79, imp: 15.33, voc: 48.09, isc: 16.14, tcPmax: -0.29, tcVoc: -0.24, tcIsc: 0.04, maxFuse: 35, price: null },
+      { id: "p650", name: "Trina 650 W · N-type TOPCon", model: "Trina TSM-650NEG19RC.20", watt: 650, length: 2.382, width: 1.134, vmp: 41.43, imp: 15.69, voc: 49.77, isc: 16.59, tcPmax: -0.29, tcVoc: -0.24, tcIsc: 0.04, maxFuse: 35, price: null }
     ];
+    const DEFAULT_PANEL_ID = "p550";
     const DIRS8 = [["N", 0, "เหนือ"], ["NE", 45, "ตอ.เฉียงเหนือ"], ["E", 90, "ตะวันออก"], ["SE", 135, "ตอ.เฉียงใต้"],
                    ["S", 180, "ใต้"], ["SW", 225, "ตต.เฉียงใต้"], ["W", 270, "ตะวันตก"], ["NW", 315, "ตต.เฉียงเหนือ"]];
 
@@ -1593,7 +1596,7 @@
 
     function currentPanel() {
       const id = document.getElementById("panel-model").value;
-      return PANEL_MODELS.find(p => p.id === id) || PANEL_MODELS[1];
+      return PANEL_MODELS.find(p => p.id === id) || PANEL_MODELS.find(p => p.id === DEFAULT_PANEL_ID);
     }
     function currentSetback() {
       const v = parseFloat(document.getElementById("setback-m").value);
@@ -1908,7 +1911,7 @@
     function renderResults() {
       const tb = document.getElementById("face-table");
       const panel = currentPanel();
-      document.getElementById("panel-spec").textContent = `${panel.watt} W · ${panel.length} × ${panel.width} ม.`;
+      document.getElementById("panel-spec").innerHTML = `${panel.model} · ${panel.watt} W · ${panel.length} × ${panel.width} ม.<br>Voc ${panel.voc} V · Isc ${panel.isc} A · Vmp ${panel.vmp} V`;
       if (!faces.length) {
         tb.innerHTML = `<tr><td colspan="6" class="empty">ยังไม่มีผืนหลังคา</td></tr>`;
       } else {
@@ -2009,7 +2012,7 @@
     }
     function restoreRoof(roof) {
       clearRoof();
-      if (roof.panelModel) document.getElementById("panel-model").value = roof.panelModel;
+      document.getElementById("panel-model").value = PANEL_MODELS.some(p => p.id === roof.panelModel) ? roof.panelModel : DEFAULT_PANEL_ID;
       if (roof.setback !== undefined) document.getElementById("setback-m").value = roof.setback;
       if (roof.version === 2) {
         (roof.faces || []).forEach(addFaceFromData);
