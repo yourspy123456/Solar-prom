@@ -781,14 +781,19 @@
       map = new google.maps.Map(document.getElementById("map"), {
         center: defaultPos,
         zoom: 19,
-        maxZoom: 22,
+        minZoom: 5,                 // ซูมออกเห็นทั้งประเทศ
+        maxZoom: 21,                // ค่าชั่วคราว ปรับตามภาพดาวเทียมจริงด้วย fitZoomToImagery()
         mapTypeId: "satellite",
         tilt: 0,
+        scaleControl: true,
+        gestureHandling: "greedy",  // ซูมด้วยล้อเมาส์/นิ้วเดียวได้เลย
         clickableIcons: false,
         disableDoubleClickZoom: true
       });
 
       geocoder = new google.maps.Geocoder();
+      maxZoomService = new google.maps.MaxZoomService();
+      map.addListener("zoom_changed", () => updateMeasureLabels()); // ป้ายความยาวขอบห่างเส้นคงที่ทุกระดับซูม
 
       targetPin = new google.maps.Marker({
         position: defaultPos,
@@ -1128,7 +1133,10 @@
 
       const targetLatLng = new google.maps.LatLng(proj.roof.lat, proj.roof.lng);
       map.setCenter(targetLatLng);
-      map.setZoom(proj.roof.zoom || 20);
+      // ปรับ maxZoom ตามภาพดาวเทียมก่อน แล้วค่อยใช้ซูมที่บันทึกไว้ (ไม่เกิน maxZoom)
+      fitZoomToImagery(targetLatLng).then(() => {
+        if (proj.roof.zoom) map.setZoom(Math.min(proj.roof.zoom, map.get("maxZoom") || 21));
+      });
       targetPin.setPosition(targetLatLng);
       drawSunPath(targetLatLng);
       solarSegments = null;
@@ -1642,6 +1650,10 @@
       edgeLabels = [];
       const coords = draft ? draft.coords : (faces.find(f => f.id === selectedFaceId) || {}).coords;
       if (!coords || coords.length < 2) return;
+      const zoom = map.getZoom();
+      if (zoom < 19) return;                         // ซูมออกไกล: ซ่อนป้ายขอบไม่ให้รก
+      const metersPerPixel = 156543.03392 * Math.cos(coords[0].lat() * DEG) / Math.pow(2, zoom);
+      const offsetM = 14 * metersPerPixel;           // ห่างจากเส้นราว 14 พิกเซลทุกระดับซูม
       const n = coords.length, closed = !draft && n >= 3;
       const edgeCount = closed ? n : n - 1;
       for (let i = 0; i < edgeCount; i++) {
@@ -1650,7 +1662,7 @@
         if (d < 0.5) continue;
         const mid = sph().interpolate(a, b, 0.5);
         const off = closed ? outwardNormal(coords, i) : normDeg(sph().computeHeading(a, b) - 90);
-        edgeLabels.push(new MapLabel(sph().computeOffset(mid, 0.9, off), d.toFixed(2) + " ม.", ""));
+        edgeLabels.push(new MapLabel(sph().computeOffset(mid, offsetM, off), d.toFixed(2) + " ม.", ""));
       }
     }
     function refreshFaceMarkers() {
@@ -2030,9 +2042,27 @@
       });
     }
 
+    // ================= ซูมให้พอดีกับภาพดาวเทียมที่มีจริง =================
+    let maxZoomService = null;
+    // ถามระดับซูมสูงสุดที่มีภาพดาวเทียม ณ จุดนั้น แล้วล็อกไม่ให้ซูมเกินจนภาพแตก
+    async function fitZoomToImagery(latLng) {
+      try {
+        const res = await maxZoomService.getMaxZoomAtLatLng(latLng);
+        const zoom = res && res.zoom;
+        if (!zoom) throw new Error("no zoom");
+        map.setOptions({ maxZoom: Math.min(zoom + 1, 22) });
+        map.setZoom(zoom);
+        return zoom;
+      } catch (e) {
+        map.setOptions({ maxZoom: 21 });
+        map.setZoom(20);
+        return 20;
+      }
+    }
+
     function moveToLocation(latLng, title) {
       map.setCenter(latLng);
-      map.setZoom(20);
+      fitZoomToImagery(latLng);
       targetPin.setPosition(latLng);
       targetPin.setTitle(title);
       getSolarData(latLng.lat(), latLng.lng());
