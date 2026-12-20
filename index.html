@@ -172,6 +172,7 @@
     .dir-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; }
     .dir-btn { padding: 5px 0; font-size: 11px; font-weight: 700; border: 1px solid #dfd6cb; background: #fff; border-radius: 6px; cursor: pointer; }
     .dir-btn.on { background: #FF9800; color: #fff; border-color: #FF9800; }
+    .orient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
     .api-ref { font-size: 11.5px; background: #eef6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 6px 8px; margin-top: 6px; }
     #risrun-row { grid-template-columns: 1fr 1fr; }
     #risrun-row .tool-btn { grid-column: span 2; }
@@ -496,7 +497,7 @@
           <div class="metric-box highlight">
             <div class="metric-label">รวมทุกผืน</div>
             <div class="metric-value"><span id="tot-panels">0</span> แผง · <span id="tot-kwp">0.00</span> kWp</div>
-            <div class="metric-sub">วางแผงแบบที่ได้มากกว่าในแต่ละผืน</div>
+            <div class="metric-sub" id="tot-orient-note">วางแผงแบบที่ได้มากกว่าในแต่ละผืน</div>
           </div>
           <div class="metric-box highlight">
             <div class="metric-label">ไฟที่ผลิตได้</div>
@@ -1311,11 +1312,15 @@
       { id: "p650", name: "Trina 650 W · N-type TOPCon", model: "Trina TSM-650NEG19RC.20", watt: 650, length: 2.382, width: 1.134, vmp: 41.43, imp: 15.69, voc: 49.77, isc: 16.59, tcPmax: -0.29, tcVoc: -0.24, tcIsc: 0.04, maxFuse: 35, price: null }
     ];
     const DEFAULT_PANEL_ID = "p550";
+    // การวางแผงต่อผืน: auto = เลือกแนวที่ได้แผงมากกว่า · portrait = ด้านยาวตั้งฉากชายคา · landscape = ด้านยาวขนานชายคา
+    const ORIENT_OPTIONS = [["auto", "อัตโนมัติ"], ["portrait", "แนวตั้ง"], ["landscape", "แนวนอน"]];
+    const ORIENT_NAME = { portrait: "แนวตั้ง", landscape: "แนวนอน" };
+    const validOrient = o => (o === "portrait" || o === "landscape") ? o : "auto";
     const DIRS8 = [["N", 0, "เหนือ"], ["NE", 45, "ตอ.เฉียงเหนือ"], ["E", 90, "ตะวันออก"], ["SE", 135, "ตอ.เฉียงใต้"],
                    ["S", 180, "ใต้"], ["SW", 225, "ตต.เฉียงใต้"], ["W", 270, "ตะวันตก"], ["NW", 315, "ตต.เฉียงเหนือ"]];
 
     // ---------- สถานะ ----------
-    let faces = [];            // [{id,name,coords[LatLng],tilt,tiltSrc,az,azSrc,material,shade,rackTilt,api, poly,arrow,label,panels[] , result}]
+    let faces = [];            // [{id,name,coords[LatLng],tilt,tiltSrc,az,azSrc,material,shade,rackTilt,orient,api, poly,arrow,label,panels[] , result}]
     let obstacles = [];        // [{id, coords, poly}]
     let selectedFaceId = null;
     let draft = null;          // { kind: "face"|"obstacle", coords: [], markers: [], line }
@@ -1576,7 +1581,10 @@
         options.push({ key: "portrait", label: "แนวตั้ง", rects: layoutRows(poly, obsPolys, panel.width, panel.length, panel.length, panel.length + PANEL_GAP, s) });
         options.push({ key: "landscape", label: "แนวนอน", rects: layoutRows(poly, obsPolys, panel.length, panel.width, panel.width, panel.width + PANEL_GAP, s) });
       }
-      const best = options[1].rects.length > options[0].rects.length ? options[1] : options[0];
+      const orient = validOrient(face.orient);
+      const best = orient === "portrait" ? options[0]
+                 : orient === "landscape" ? options[1]
+                 : (options[1].rects.length > options[0].rects.length ? options[1] : options[0]);
 
       const nPanels = best.rects.length;
       const kwp = nPanels * panel.watt / 1000;
@@ -1591,7 +1599,7 @@
       };
       const rectLatLngs = best.rects.map(r => [back(r.x, r.y), back(r.x + r.w, r.y), back(r.x + r.w, r.y + r.h), back(r.x, r.y + r.h)]);
 
-      return { aPlan, aReal, slopeLen, options, best, nPanels, kwp, ey: y.ey, eySource: y.source, kwhYear, rectLatLngs };
+      return { aPlan, aReal, slopeLen, options, best, orient, layout: best.key, nPanels, kwp, ey: y.ey, eySource: y.source, kwhYear, rectLatLngs };
     }
 
     function currentPanel() {
@@ -1758,7 +1766,7 @@
       cancelDraft();
       if (kind === "face") {
         const face = { id: "f" + (++faceSeq), name: "ผืน " + faceSeq, coords, tilt: 0, tiltSrc: "material", az: 180, azSrc: "guess",
-                       material: lastMaterial, shade: 1, rackTilt: 10 };
+                       material: lastMaterial, shade: 1, rackTilt: 10, orient: "auto" };
         faces.push(face);
         selectedFaceId = face.id;
       } else {
@@ -1774,7 +1782,7 @@
       const face = { id: "f" + (++faceSeq), name: d.name || ("ผืน " + faceSeq),
         coords: d.coords.map(p => new google.maps.LatLng(p.lat, p.lng)),
         tilt: d.tilt ?? 20, tiltSrc: d.tiltSrc || "user", az: d.az ?? 180, azSrc: d.azSrc || "user",
-        material: MATERIALS[d.material] ? d.material : "concretetile", shade: d.shade ?? 1, rackTilt: d.rackTilt ?? 10 };
+        material: MATERIALS[d.material] ? d.material : "concretetile", shade: d.shade ?? 1, rackTilt: d.rackTilt ?? 10, orient: validOrient(d.orient) };
       faces.push(face);
       return face;
     }
@@ -1815,6 +1823,16 @@
         f.rackTilt = Math.max(0, Math.min(30, parseFloat(document.getElementById("face-rack").value) || 0));
       }
       recalculateAll();
+    }
+    function setFaceOrient(o) {
+      const f = selectedFace(); if (!f) return;
+      f.orient = validOrient(o);
+      recalculateAll();
+    }
+    function orientText(f) {
+      const r = f.result; if (!r) return "";
+      const used = `${ORIENT_NAME[r.layout]} ${r.nPanels} แผง`;
+      return r.orient === "auto" ? `อัตโนมัติ (${used})` : used;
     }
     function applyRiseRun() {
       const f = selectedFace(); if (!f) return;
@@ -1902,6 +1920,10 @@
           <div><button type="button" class="link-btn" onclick="flipAzimuth180()">↻ กลับทิศ 180°</button>
                <button type="button" class="link-btn" onclick="resetDirectionAuto()">↺ ให้ระบบหาทิศเอง</button></div>
         </div>`}
+        <div class="form-group"><label>การวางแผงบนผืนนี้</label>
+          <div class="orient-grid">${ORIENT_OPTIONS.map(([k, t]) => `<button type="button" class="dir-btn ${validOrient(f.orient) === k ? "on" : ""}" onclick="setFaceOrient('${k}')">${t}</button>`).join("")}</div>
+          <div class="field-hint" id="face-orient-status" style="margin-top:4px;">ใช้อยู่: <b>${orientText(f)}</b> · ${flat ? "แนวตั้ง = ด้านยาวแผงตามแนวเอียงของขาตั้ง · แนวนอน = ด้านยาวขวางแนวเอียง" : "แนวตั้ง = ด้านยาวแผงตั้งฉากชายคา · แนวนอน = ด้านยาวขนานชายคา"}</div>
+        </div>
         <div class="form-group"><label>เงาบังผืนนี้ (ค่าสมมติฐาน)</label>
           <select id="face-shade" onchange="onFaceField('shade')">${SHADE_OPTIONS.map(o => `<option value="${o.v}" ${o.v === f.shade ? "selected" : ""}>${o.label} (×${o.v})</option>`).join("")}</select>
         </div>
@@ -1923,13 +1945,17 @@
             <td><b>${escapeHtml(f.name)}</b><br><small>${flat ? `ดาดฟ้า · ขาตั้ง ${f.rackTilt}°` : `${dirName(f.az)} ${f.az.toFixed(0)}° · ชัน ${f.tilt}°`}${f.azSrc === "guess" ? ' <span class="warn-t">ยังไม่ยืนยันทิศ</span>' : ""}</small></td>
             <td>${r.aPlan.toFixed(1)}<br><small>จริง ${r.aReal.toFixed(1)}</small></td>
             <td>${r.slopeLen.toFixed(2)}</td>
-            <td><span class="${p >= l ? "best" : ""}">ตั้ง ${p}</span><br><span class="${l > p ? "best" : ""}">นอน ${l}</span></td>
+            <td><span class="${r.layout === "portrait" ? "best" : ""}">ตั้ง ${p}</span><br><span class="${r.layout === "landscape" ? "best" : ""}">นอน ${l}</span><br><small>${r.orient === "auto" ? "อัตโนมัติ" : "เลือกเอง"}</small></td>
             <td>${r.kwp.toFixed(2)}</td>
             <td>${Math.round(r.kwhYear).toLocaleString("th-TH")}<br><small>${Math.round(r.ey).toLocaleString("th-TH")}/kWp${f.shade < 1 ? ` ×${f.shade}` : ""}</small></td>
           </tr>`;
         }).join("");
       }
       const T = roofTotals;
+      const nManual = faces.filter(f => validOrient(f.orient) !== "auto").length;
+      document.getElementById("tot-orient-note").textContent = nManual
+        ? `เลือกแนววางแผงเอง ${nManual} ผืน · ที่เหลือใช้แนวที่ได้แผงมากกว่า`
+        : "วางแผงแบบที่ได้มากกว่าในแต่ละผืน";
       document.getElementById("tot-panels").textContent = T.panels;
       document.getElementById("tot-kwp").textContent = T.kwp.toFixed(2);
       document.getElementById("tot-kwh-year").textContent = Math.round(T.kwhYear).toLocaleString("th-TH");
@@ -1958,7 +1984,10 @@
         if (f.result.eySource !== "PVGIS") source = "DEDE";
       });
       if (!faces.length) source = window.PVGIS_TABLE ? "PVGIS" : "DEDE";
-      roofTotals = { panels, kwp, kwhYear: kwh, source };
+      roofTotals = { panels, kwp, kwhYear: kwh, source,
+        // รายผืนสำหรับใบเสนอราคา/BOQ (ขั้น 4)
+        faces: faces.map(f => ({ name: f.name, orient: validOrient(f.orient), layout: f.result.layout,
+          panels: f.result.nPanels, kwp: f.result.kwp, kwhYear: f.result.kwhYear })) };
       savedMaxPanels = panels;
       savedMaxKwp = kwp;
       faces.forEach(renderFace);
@@ -2004,7 +2033,7 @@
       return {
         version: 2,
         faces: faces.map(f => ({ name: f.name, coords: f.coords.map(c => ({ lat: c.lat(), lng: c.lng() })), tilt: f.tilt, tiltSrc: f.tiltSrc,
-          az: f.az, azSrc: f.azSrc, material: f.material, shade: f.shade, rackTilt: f.rackTilt })),
+          az: f.az, azSrc: f.azSrc, material: f.material, shade: f.shade, rackTilt: f.rackTilt, orient: validOrient(f.orient) })),
         obstacles: obstacles.map(o => o.coords.map(c => ({ lat: c.lat(), lng: c.lng() }))),
         panelModel: document.getElementById("panel-model").value,
         setback: currentSetback()
