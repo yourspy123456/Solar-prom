@@ -172,6 +172,8 @@
     .dir-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; }
     .dir-btn { padding: 5px 0; font-size: 11px; font-weight: 700; border: 1px solid #dfd6cb; background: #fff; border-radius: 6px; cursor: pointer; }
     .dir-btn.on { background: #FF9800; color: #fff; border-color: #FF9800; }
+    .face-dir { font-size: 13px; margin: 2px 0 12px; }
+    .face-dir.guess { color: #b91c1c; }
     .orient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
     .api-ref { font-size: 11.5px; background: #eef6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 6px 8px; margin-top: 6px; }
     #risrun-row { grid-template-columns: 1fr 1fr; }
@@ -1320,7 +1322,7 @@
                    ["S", 180, "ใต้"], ["SW", 225, "ตต.เฉียงใต้"], ["W", 270, "ตะวันตก"], ["NW", 315, "ตต.เฉียงเหนือ"]];
 
     // ---------- สถานะ ----------
-    let faces = [];            // [{id,name,coords[LatLng],tilt,tiltSrc,az,azSrc,material,shade,rackTilt,orient,api, poly,arrow,label,panels[] , result}]
+    let faces = [];            // [{id,name,coords[LatLng],tilt,tiltSrc,az,azSrc,material,shade,rackTilt,orient,api, poly,label,panels[] , result}]
     let obstacles = [];        // [{id, coords, poly}]
     let selectedFaceId = null;
     let draft = null;          // { kind: "face"|"obstacle", coords: [], markers: [], line }
@@ -1345,6 +1347,10 @@
     }
     function fromLocal(p, ref) {
       return new google.maps.LatLng(ref.lat() + p.y / 110574, ref.lng() + p.x / (111320 * Math.cos(ref.lat() * DEG)));
+    }
+    // ข้อความทิศในแผงขวา เช่น "ใต้ (180°)" ชื่อเต็ม 8 ทิศ + องศาจำนวนเต็ม
+    function dirText(az) {
+      return `${dirName(az)} (${Math.round(normDeg(az)) % 360}°)`;
     }
     function dirName(az) {
       return ["เหนือ", "ตะวันออกเฉียงเหนือ", "ตะวันออก", "ตะวันออกเฉียงใต้", "ใต้", "ตะวันตกเฉียงใต้", "ตะวันตก", "ตะวันตกเฉียงเหนือ"][Math.round(normDeg(az) / 45) % 8];
@@ -1627,21 +1633,13 @@
         paths: path, map, clickable: false, zIndex: 6,
         strokeColor: "#93c5fd", strokeWeight: 0.6, fillColor: "#1e3a8a", fillOpacity: 0.75
       }));
-      // ลูกศรทิศลาด + ชื่อผืน
+      // ชื่อผืน (ทิศลาดแสดงในแผงขวา)
       const c = centroidOf(face.coords);
-      const span = Math.sqrt(face.result ? face.result.aPlan : 20);
-      const tip = sph().computeOffset(c, Math.max(2, Math.min(span * 0.45, 7)), face.az);
-      if (face.arrow) face.arrow.setMap(null);
-      face.arrow = new google.maps.Polyline({
-        path: [c, tip], map, clickable: false, zIndex: 8,
-        strokeColor: face.azSrc === "guess" ? "#ef4444" : "#FF9800", strokeWeight: 3,
-        icons: [{ icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, fillColor: "#FF9800", fillOpacity: 1, strokeColor: "#35281E", strokeWeight: 1 }, offset: "100%" }]
-      });
       const txt = `${face.name}` + (face.azSrc === "guess" ? " ?" : "");
       if (face.label) face.label.update(c, txt); else face.label = new MapLabel(c, txt, "map-label-face");
     }
     function removeFaceOverlays(face) {
-      ["poly", "arrow"].forEach(k => face[k] && face[k].setMap(null));
+      if (face.poly) face.poly.setMap(null);
       if (face.label) face.label.setMap(null);
       (face.panelPolys || []).forEach(p => p.setMap(null));
     }
@@ -1908,6 +1906,7 @@
         </div>
         <div class="field-hint">${flat ? "แผงเอียงหันใต้ เว้นระยะแถวไม่ให้บังกันช่วง 9:00–15:00 วันที่ 21 ธ.ค. (มุมที่ดีในไทยราว 7–17°)"
           : `ความชัน: ${TILT_SRC_TEXT[f.tiltSrc]} (${m.range}) · <a href="#" onclick="document.getElementById('risrun-row').style.display='';return false;">คำนวณจากความสูง/ระยะราบ</a>`}</div>
+        <div class="face-dir ${!flat && f.azSrc === "guess" ? "guess" : ""}" id="face-dir">${flat ? "แผงหันทิศ" : "หันทิศ"}: <b>${dirText(flat ? 180 : f.az)}</b>${!flat && f.azSrc === "guess" ? " (ค่าประมาณ)" : ""}</div>
         <div class="form-grid" id="risrun-row" style="display:none;">
           <div class="form-group"><label>ความสูงจากชายคาถึงสัน (ม.)</label><input type="number" id="rise-m" step="0.01"></div>
           <div class="form-group"><label>ระยะราบจากชายคาถึงสัน (ม.)</label><input type="number" id="run-m" step="0.01"></div>
@@ -1915,7 +1914,7 @@
         </div>
         ${flat ? "" : `
         <div class="form-group"><label>ทิศที่หลังคาลาดลง</label>
-          <div class="azimuth-auto-box ${f.azSrc === "guess" ? "warn" : ""}"><strong>ลาดไปทิศ${dirName(f.az)} (${f.az.toFixed(0)}°)</strong><span>${AZ_SRC_TEXT[f.azSrc]}</span></div>
+          <div class="azimuth-auto-box ${f.azSrc === "guess" ? "warn" : ""}"><span>ที่มาของทิศ: ${AZ_SRC_TEXT[f.azSrc]}</span></div>
           <div class="dir-grid">${DIRS8.map(([k, a, t]) => `<button type="button" class="dir-btn ${angDiff(a, f.az) < 22.5 ? "on" : ""}" title="${t}" onclick="pickDirection(${a})">${k}</button>`).join("")}</div>
           <div><button type="button" class="link-btn" onclick="flipAzimuth180()">↻ กลับทิศ 180°</button>
                <button type="button" class="link-btn" onclick="resetDirectionAuto()">↺ ให้ระบบหาทิศเอง</button></div>
